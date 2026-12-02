@@ -3991,7 +3991,7 @@ if(type==='overview'){
       const panelsHtml=shownYears.map(x=>{
         const byGame=new Map();
         records.filter(r=>yearOf(r)===x.year).forEach(r=>{
-          const k=gameKey(r), d=playDateKey(r), cur=byGame.get(k);
+          const k=gameKey(r), d=String(r.end||r.start||'9999-12-31').slice(0,10), cur=byGame.get(k);
           if(!cur) byGame.set(k,{name:String(r.name||'Unnamed Game'),date:d});
           else if(d<cur.date) cur.date=d;
         });
