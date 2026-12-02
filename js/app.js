@@ -3605,6 +3605,148 @@ function matchSizes(list,games,minScore){
     document.body.classList.add('series-history-open');
   }
 
+  /* ================= RAMADAN GAMES PAGE (themed) =================
+     Night-sky banner with fanous lanterns, the Ramadan crescent and the
+     iftar cannon. The art is one static inline SVG (no images to load). */
+  const RMD_BANNER=`<svg class="rmd-art" viewBox="0 0 900 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="rmdSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#091428"/><stop offset=".6" stop-color="#0f2547"/><stop offset="1" stop-color="#1d3d6b"/></linearGradient>
+<radialGradient id="rmdGlow" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff0b8"/><stop offset=".6" stop-color="#f2b84a"/><stop offset="1" stop-color="#c9822a"/></radialGradient>
+<linearGradient id="rmdMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#e3b15c"/></linearGradient>
+<radialGradient id="rmdHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f6d48a" stop-opacity=".35"/><stop offset="1" stop-color="#f6d48a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="900" height="190" fill="url(#rmdSky)"/>
+<circle cx="610" cy="62" r="80" fill="url(#rmdHalo)"/>
+<circle cx="341" cy="27" r="1.8" fill="#f6e7bd" opacity="0.35"/><circle cx="84" cy="113" r="2.4" fill="#f6e7bd" opacity="0.35"/><circle cx="384" cy="82" r="1" fill="#f6e7bd" opacity="0.5"/><circle cx="48" cy="19" r="1.8" fill="#f6e7bd" opacity="0.9"/><circle cx="81" cy="38" r="1" fill="#f6e7bd" opacity="0.9"/><circle cx="70" cy="113" r="2.4" fill="#f6e7bd" opacity="0.35"/><circle cx="238" cy="88" r="2.4" fill="#f6e7bd" opacity="0.35"/><circle cx="416" cy="14" r="1.2" fill="#f6e7bd" opacity="0.35"/><circle cx="580" cy="117" r="1.2" fill="#f6e7bd" opacity="0.7"/><circle cx="439" cy="26" r="2.4" fill="#f6e7bd" opacity="0.35"/><circle cx="583" cy="112" r="1.2" fill="#f6e7bd" opacity="0.35"/><circle cx="391" cy="20" r="2.4" fill="#f6e7bd" opacity="0.35"/><circle cx="518" cy="95" r="2.4" fill="#f6e7bd" opacity="0.9"/><circle cx="805" cy="48" r="1.8" fill="#f6e7bd" opacity="0.9"/><circle cx="380" cy="46" r="1.2" fill="#f6e7bd" opacity="0.5"/><circle cx="725" cy="107" r="1.2" fill="#f6e7bd" opacity="0.35"/><circle cx="361" cy="101" r="1.8" fill="#f6e7bd" opacity="0.7"/><circle cx="130" cy="73" r="1.8" fill="#f6e7bd" opacity="0.5"/><circle cx="785" cy="51" r="1.2" fill="#f6e7bd" opacity="0.9"/><circle cx="441" cy="13" r="1" fill="#f6e7bd" opacity="0.7"/><circle cx="358" cy="96" r="1.5" fill="#f6e7bd" opacity="0.9"/><circle cx="603" cy="110" r="1.8" fill="#f6e7bd" opacity="0.35"/><circle cx="870" cy="19" r="1.5" fill="#f6e7bd" opacity="0.9"/><circle cx="723" cy="93" r="1" fill="#f6e7bd" opacity="0.35"/><circle cx="758" cy="97" r="1.5" fill="#f6e7bd" opacity="0.9"/><polygon points="130.0,33.0 131.2,36.8 135.0,38.0 131.2,39.2 130.0,43.0 128.8,39.2 125.0,38.0 128.8,36.8" fill="#f6d48a" opacity=".9"/><polygon points="420.0,26.0 421.0,29.0 424.0,30.0 421.0,31.0 420.0,34.0 419.0,31.0 416.0,30.0 419.0,29.0" fill="#f6d48a" opacity=".9"/><polygon points="850.0,65.0 851.2,68.8 855.0,70.0 851.2,71.2 850.0,75.0 848.8,71.2 845.0,70.0 848.8,68.8" fill="#f6d48a" opacity=".9"/><polygon points="300.0,91.5 300.9,94.1 303.5,95.0 300.9,95.9 300.0,98.5 299.1,95.9 296.5,95.0 299.1,94.1" fill="#f6d48a" opacity=".9"/>
+<path transform="translate(610,62) scale(1.15)" d="M0 -28 A34 34 0 1 0 0 28 A44 44 0 0 1 0 -28 Z" fill="url(#rmdMoon)"/>
+<polygon points="654.0,53.0 656.2,58.9 662.6,59.2 657.6,63.2 659.3,69.3 654.0,65.8 648.7,69.3 650.4,63.2 645.4,59.2 651.8,58.9" fill="#f6d48a"/>
+<g transform="translate(250,36) scale(1.0)"><g class="rmd-lantern" style="--d:5.2s;animation-delay:-0.5s"><g transform="translate(-20,0)">
+<line x1="20" y1="-36" x2="20" y2="4" stroke="#c9963f" stroke-width="1.4"/>
+<path d="M13 4h14l-2-5h-10z" fill="#c9963f"/>
+<path d="M7 10h26l-3 7H10z" fill="#e3b15c"/>
+<path d="M11 17h18l5 21-5 21H11L6 38z" fill="url(#rmdGlow)" stroke="#e3b15c" stroke-width="1.6"/>
+<path d="M17 17v42M23 17v42" stroke="#9a6f1f" stroke-width="1.2" opacity=".75"/>
+<path d="M9 59h22l-4 8H13z" fill="#e3b15c"/>
+<path d="M20 67v7" stroke="#c9963f" stroke-width="1.4"/><circle cx="20" cy="77" r="2.6" fill="#f6d48a"/>
+</g></g></g>
+<g transform="translate(398,48) scale(0.9)"><g class="rmd-lantern" style="--d:6.4s;animation-delay:-2.1s"><g transform="translate(-20,0)">
+<line x1="20" y1="-53" x2="20" y2="4" stroke="#c9963f" stroke-width="1.4"/>
+<path d="M13 4h14l-2-5h-10z" fill="#c9963f"/>
+<path d="M7 10h26l-3 7H10z" fill="#e3b15c"/>
+<path d="M11 17h18l5 21-5 21H11L6 38z" fill="url(#rmdGlow)" stroke="#e3b15c" stroke-width="1.6"/>
+<path d="M17 17v42M23 17v42" stroke="#9a6f1f" stroke-width="1.2" opacity=".75"/>
+<path d="M9 59h22l-4 8H13z" fill="#e3b15c"/>
+<path d="M20 67v7" stroke="#c9963f" stroke-width="1.4"/><circle cx="20" cy="77" r="2.6" fill="#f6d48a"/>
+</g></g></g>
+<g transform="translate(742,48) scale(1.0)"><g class="rmd-lantern" style="--d:5.8s;animation-delay:-1.2s"><g transform="translate(-20,0)">
+<line x1="20" y1="-48" x2="20" y2="4" stroke="#c9963f" stroke-width="1.4"/>
+<path d="M13 4h14l-2-5h-10z" fill="#c9963f"/>
+<path d="M7 10h26l-3 7H10z" fill="#e3b15c"/>
+<path d="M11 17h18l5 21-5 21H11L6 38z" fill="url(#rmdGlow)" stroke="#e3b15c" stroke-width="1.6"/>
+<path d="M17 17v42M23 17v42" stroke="#9a6f1f" stroke-width="1.2" opacity=".75"/>
+<path d="M9 59h22l-4 8H13z" fill="#e3b15c"/>
+<path d="M20 67v7" stroke="#c9963f" stroke-width="1.4"/><circle cx="20" cy="77" r="2.6" fill="#f6d48a"/>
+</g></g></g>
+<g transform="translate(812,92) scale(0.85)"><g class="rmd-lantern" style="--d:6.9s;animation-delay:-3.3s"><g transform="translate(-20,0)">
+<line x1="20" y1="-108" x2="20" y2="4" stroke="#c9963f" stroke-width="1.4"/>
+<path d="M13 4h14l-2-5h-10z" fill="#c9963f"/>
+<path d="M7 10h26l-3 7H10z" fill="#e3b15c"/>
+<path d="M11 17h18l5 21-5 21H11L6 38z" fill="url(#rmdGlow)" stroke="#e3b15c" stroke-width="1.6"/>
+<path d="M17 17v42M23 17v42" stroke="#9a6f1f" stroke-width="1.2" opacity=".75"/>
+<path d="M9 59h22l-4 8H13z" fill="#e3b15c"/>
+<path d="M20 67v7" stroke="#c9963f" stroke-width="1.4"/><circle cx="20" cy="77" r="2.6" fill="#f6d48a"/>
+</g></g></g>
+<g fill="#050d1a">
+  <rect x="0" y="170" width="900" height="30"/>
+  <!-- left houses -->
+  <rect x="20" y="150" width="34" height="30"/><rect x="60" y="140" width="26" height="40"/><path d="M96 180v-28q14-16 28 0v28z"/><rect x="132" y="154" width="30" height="26"/>
+  <!-- left minaret -->
+  <path d="M341 180V84h9v96z"/><rect x="336" y="94" width="19" height="4"/><path d="M339 84l6.5-30 6.5 30z"/><rect x="345" y="44" width="1.6" height="12"/>
+  <!-- main mosque -->
+  <rect x="376" y="142" width="148" height="38"/>
+  <path d="M388 142q62-88 124 0z"/><rect x="449" y="52" width="2" height="22"/>
+  <path d="M356 150q18-30 36 0v30h-36z"/><path d="M508 150q18-30 36 0v30h-36z"/>
+  <!-- right minaret -->
+  <path d="M550 180V84h9v96z"/><rect x="545" y="94" width="19" height="4"/><path d="M548 84l6.5-30 6.5 30z"/><rect x="554" y="44" width="1.6" height="12"/>
+  <!-- right houses -->
+  <rect x="590" y="148" width="30" height="32"/><path d="M628 180v-30q15-18 30 0v30z"/><rect x="668" y="140" width="28" height="40"/><rect x="702" y="156" width="40" height="24"/><path d="M752 180v-26q13-15 26 0v26z"/><rect x="790" y="146" width="32" height="34"/><rect x="828" y="158" width="40" height="22"/><rect x="872" y="142" width="28" height="38"/>
+</g>
+<g fill="#f6d48a"><rect x="64" y="152" width="4" height="6" opacity=".8"/><rect x="598" y="158" width="4" height="6" opacity=".7"/><rect x="674" y="150" width="4" height="6" opacity=".8"/><rect x="796" y="156" width="4" height="6" opacity=".7"/><rect x="450" y="156" width="6" height="9" opacity=".6"/><rect x="480" y="156" width="6" height="9" opacity=".6"/><rect x="420" y="156" width="6" height="9" opacity=".6"/></g>
+<path transform="translate(450,50) scale(.38)" d="M0 -28 A34 34 0 1 0 0 28 A44 44 0 0 1 0 -28 Z" fill="#e3b15c"/>
+<g transform="translate(232,167)">
+  <g opacity=".5"><circle cx="112" cy="-52" r="9" fill="#9fb2c8"/><circle cx="124" cy="-62" r="12" fill="#9fb2c8" opacity=".7"/><circle cx="140" cy="-70" r="9" fill="#9fb2c8" opacity=".5"/></g>
+  <polygon points="104.0,-81.0 105.9,-74.6 111.8,-77.8 108.6,-71.9 115.0,-70.0 108.6,-68.1 111.8,-62.2 105.9,-65.4 104.0,-59.0 102.1,-65.4 96.2,-62.2 99.4,-68.1 93.0,-70.0 99.4,-71.9 96.2,-77.8 102.1,-74.6" fill="#ffd35a"/>
+  <g transform="rotate(-24 10 -22)">
+    <rect x="-6" y="-31" width="96" height="19" rx="4" fill="#0b1626" stroke="#e3b15c" stroke-width="2"/>
+    <rect x="80" y="-35" width="13" height="27" rx="3" fill="#0b1626" stroke="#e3b15c" stroke-width="2"/>
+    <rect x="30" y="-33" width="5" height="23" fill="#e3b15c" opacity=".7"/>
+    <circle cx="-8" cy="-21" r="8" fill="#0b1626" stroke="#e3b15c" stroke-width="2"/>
+  </g>
+  <path d="M-8 -14 L44 -14 L52 6 L-16 6Z" fill="#0b1626" stroke="#e3b15c" stroke-width="2"/>
+  <g stroke="#e3b15c" stroke-width="2.4" fill="#0b1626">
+    <circle cx="14" cy="-4" r="19"/>
+  </g>
+  <g stroke="#e3b15c" stroke-width="1.5"><path d="M14 -23V15M-5 -4H33M0.6 -17.4L27.4 9.4M27.4 -17.4L0.6 9.4"/></g>
+  <circle cx="14" cy="-4" r="4" fill="#e3b15c"/>
+</g>
+</svg>`;
+  const RMD_ICON={
+    crescent:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="currentColor" stroke="none"/>',
+    star:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="currentColor" stroke="none"/>',
+    lantern:'<path d="M12 2v2"/><path d="M9 4h6l1 3H8z" fill="currentColor" fill-opacity=".35"/><path d="M8 7h8l2 6-2 6H8l-2-6z" fill="currentColor" fill-opacity=".18"/><path d="M10.5 7v12M13.5 7v12"/><path d="M9 19l-.7 2.5h7.4L15 19"/>',
+    calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    chevron:'<path d="m9 6 6 6-6 6"/>',
+    trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6M10 17h4"/>'
+  };
+  function rmdIcon(name){
+    return `<svg class="rmd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RMD_ICON[name]||''}</svg>`;
+  }
+  const RMD_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function rmdDay(iso){
+    const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m?`${Number(m[3])} ${RMD_MON[Number(m[2])-1]||''}`:'';
+  }
+  function rmdHijri(iso){
+    try{
+      const y=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{year:'numeric'}).format(new Date(iso+'T12:00:00Z')).replace(/\D+/g,'');
+      return y?y+' AH':'';
+    }catch(e){ return ''; }
+  }
+  function rmdCard(k,unique,w){
+    const y=(String(k).match(/\d{4}/)||[''])[0];
+    const part=String(k).match(/\((\d+)\)/);
+    const title='Ramadan '+y+(part?' ('+part[1]+')':'');
+    const range=(w&&w[0]&&w[1])?`${rmdDay(w[0])} – ${rmdDay(w[1])}`:'';
+    const hij=(w&&w[0])?rmdHijri(w[0]):'';
+    return `<details class="rmd-year"><summary class="rmd-sum">
+      <span class="rmd-chev">${rmdIcon('chevron')}</span>
+      <span class="rmd-lant">${rmdIcon('lantern')}</span>
+      <span class="rmd-sum-main">
+        <span class="rmd-year-title">${esc(title)}</span>
+        <span class="rmd-sum-meta">${hij?`<span class="rmd-tag">${rmdIcon('crescent')}${esc(hij)}</span>`:''}${range?`<span class="rmd-tag">${rmdIcon('calendar')}${esc(range)}</span>`:''}</span>
+      </span>
+      <span class="rmd-count"><b>${fmt(unique.length)}</b><small>${unique.length===1?'game':'games'}</small></span>
+    </summary>
+    <div class="rmd-games">${unique.map(([,name])=>`<div class="rmd-game">${rmdIcon('star')}${gameNameLink(name)}</div>`).join('')}</div></details>`;
+  }
+  function rmdPage(cards,yearCounts,totalGames,totalYears){
+    const top=yearCounts.slice(0,3).map((x,i)=>`<span class="rmd-podium p${i+1}">${rmdIcon('trophy')}<span class="rmd-podium-txt"><b>${esc(String(x.year).replace('Ramadan-','Ramadan '))}</b><small>${fmt(x.count)} games</small></span></span>`).join('');
+    return `<div class="rmd">
+      <div class="rmd-banner">${RMD_BANNER}</div>
+      <div class="rmd-body">
+        <div class="rmd-head">
+          <span class="rmd-head-ic">${rmdIcon('crescent')}</span>
+          <div class="rmd-head-text">
+            <div class="rmd-title">RAMADAN GAMES</div>
+            <div class="rmd-sub">${fmt(totalYears)} Ramadans • ${fmt(totalGames)} different games</div>
+          </div>
+          ${top?`<div class="rmd-top"><span class="rmd-top-label">MOST PLAYED</span><div class="rmd-top-list">${top}</div></div>`:''}
+        </div>
+        <div class="rmd-list">${cards}</div>
+      </div>
+    </div>`;
+  }
+
   /* ================= SERIES DIRECTORY (redesigned, lightweight) =================
      - Games of a series are rendered only when its group is opened (lazy), and
        "Expand all" fills groups in small batches so the page never freezes.
@@ -4087,9 +4229,12 @@ if(type==='overview'){
       // if its START date or END date falls inside that Ramadan.
       liveDateRecords.forEach(r=>{if(!r||!(r.start||r.end))return; const ds=[r.start,r.end].map(v=>String(v||'').slice(0,10)).filter(Boolean); autoRamadanKeys.forEach(k=>{const w=ramadanWindows[k]; if(ds.some(d=>d>=w[0]&&d<=w[1]))groups[k].push(r);});});
       const yearCounts=Object.entries(groups).map(([year,rs])=>({year,count:new Set(rs.map(gameKey)).size})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count||a.year.localeCompare(b.year));
-      const cards=Object.entries(groups).filter(([,rs])=>rs.length).map(([k,rs])=>{const unique=Array.from(new Map(rs.map(r=>[gameKey(r),String(r.name||'Unnamed Game')])).entries()).sort((a,b)=>a[1].localeCompare(b[1]));const count=unique.length;return `<details class="panel ramadan-year"><summary><div class="ramadan-year-row"><span class="ramadan-year-title">${esc(k)}</span><span class="ramadan-count-circle">${fmt(count)}</span></div></summary><div class="ramadan-games-list">${unique.map(([,name])=>`<div class="ramadan-game-item">${gameNameLink(name)}</div>`).join('')}</div></details>`;}).join('');
-      const top=yearCounts.length?`<div class="panel ramadan-top-years"><h3>Most Played Ramadan Years</h3><p>${yearCounts.slice(0,3).map(x=>`${esc(x.year)} (${fmt(x.count)} games)`).join(' · ')}</p></div>`:'';
-      el.innerHTML=cards+top||empty;
+      const rmdAllGames=new Set(); Object.values(groups).forEach(rs=>rs.forEach(r=>rmdAllGames.add(gameKey(r))));
+      const rmdCards=Object.entries(groups).filter(([,rs])=>rs.length).map(([k,rs])=>{
+        const unique=Array.from(new Map(rs.map(r=>[gameKey(r),String(r.name||'Unnamed Game')])).entries()).sort((a,b)=>a[1].localeCompare(b[1]));
+        return rmdCard(k,unique,ramadanWindows[k]);
+      }).join('');
+      el.innerHTML=rmdCards?rmdPage(rmdCards,yearCounts,rmdAllGames.size,Object.values(groups).filter(rs=>rs.length).length):empty;
     } else if(type==='year-summary'){
       // Year Summary: year picker on top + one collapsible panel per year.
       // Years are generated automatically from 2003 up to the newest year found
