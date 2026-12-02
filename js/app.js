@@ -3635,8 +3635,10 @@ function matchSizes(list,games,minScore){
       <div class="series-directory-list">
         ${seriesList.length ? seriesList.map(series=>{
           const key=norm(series);
+          // Games inside a series: oldest -> newest by release date (no date = last), then by name.
+          const relKey=g=>{const d=String(g.releaseDate||'').slice(0,10);return /^\d{4}/.test(d)?d:'9999-12-31';};
           const games=GAMES.filter(g=>norm(g.series)===key)
-            .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'}));
+            .sort((a,b)=>relKey(a).localeCompare(relKey(b))||String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'}));
           const open=expandedSeriesKey===key || expandedSeriesKey==='__ALL__';
           const completedGames=games.filter(g=>String(g.playingState||'').trim().toLowerCase()==='done').length;
           const completion=games.length ? Math.round((completedGames/games.length)*100) : 0;
@@ -3656,9 +3658,15 @@ function matchSizes(list,games,minScore){
               ${games.map(g=>{
                 const last=latestPlayDate(g.id,g.name);
                 const days=last&&daysSinceLastPlayed(last)!=null?daysSinceLastPlayed(last):null;
+                const stRaw=String(g.playingState||'').trim(), stKey=stRaw.toLowerCase();
+                const stCls=stKey==='done'?'done':(stKey==='brand-new'?'new':'other');
+                const stLabel=stKey==='done'?'Completed':(stKey==='brand-new'?'Not played yet':(stRaw||'—'));
+                const rel=String(g.releaseDate||'').slice(0,10);
                 return `<div class="series-directory-game">
                   <div class="series-game-main">${gameNameLink(g.name||'—')}</div>
                   <div class="series-game-meta">
+                    ${rel?`<span class="series-release-date" title="Release date">${esc(rel)}</span>`:''}
+                    <span class="series-game-status ${stCls}">${esc(stLabel)}</span>
                     ${days!=null?`<span class="series-last-played-days">${fmt(days)}</span>`:`<span class="series-last-played-days never">—</span>`}
                     <button type="button" class="series-history-btn game-history-btn" data-game-id="${esc(g.id)}" title="History">History</button>
                   </div>
