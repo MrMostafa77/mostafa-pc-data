@@ -3460,7 +3460,7 @@ function matchSizes(list,games,minScore){
     return [...map.values()].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}));
   }
 
-  let expandedSeriesKey='';
+  const openSeriesKeys=new Set();
   let seriesDirectorySearch='';
 
   function ensureSeriesHistoryModal(){
@@ -3605,118 +3605,228 @@ function matchSizes(list,games,minScore){
     document.body.classList.add('series-history-open');
   }
 
+  /* ================= SERIES DIRECTORY (redesigned, lightweight) =================
+     - Games of a series are rendered only when its group is opened (lazy), and
+       "Expand all" fills groups in small batches so the page never freezes.
+     - One delegated click handler instead of one listener per button.
+     - Icons are inline SVG (no external files, they follow the theme color). */
+  const SD_ICON={
+    layers:'<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
+    gamepad:'<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0 0 17.32 5z"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    chevron:'<path d="m9 6 6 6-6 6"/>',
+    expand:'<path d="m7 7 5 5 5-5"/><path d="m7 13 5 5 5-5"/>',
+    collapse:'<path d="m7 11 5-5 5 5"/><path d="m7 17 5-5 5 5"/>',
+    history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+    check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    dashed:'<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
+    play:'<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
+    pause:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+    download:'<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 20h14"/>',
+    minus:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+    calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  };
+  function sdIcon(name){
+    return `<svg class="sd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SD_ICON[name]||''}</svg>`;
+  }
+  const SD_STATUS={
+    'done':{cls:'done',label:'Completed',icon:'check'},
+    'brand-new':{cls:'new',label:'Not played yet',icon:'dashed'},
+    'playing now':{cls:'live',label:'Playing now',icon:'play'},
+    'not-completed':{cls:'part',label:'Not completed',icon:'pause'},
+    'installed':{cls:'live',label:'Installed',icon:'download'},
+    'not-rankable':{cls:'na',label:'Not rankable',icon:'minus'}
+  };
+  const SD_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function sdStatus(g){
+    const raw=String(g?.playingState||'').trim();
+    return SD_STATUS[raw.toLowerCase()] || {cls:'na',label:raw||'Unknown',icon:'minus'};
+  }
+  function sdRelease(g){
+    const full=String(g?.releaseDate||'').slice(0,10);
+    const m=full.match(/^(\d{4})(?:-(\d{2}))?/);
+    if(!m) return {text:'',full:''};
+    const mi=m[2]?Number(m[2])-1:-1;
+    return {text:(mi>=0&&mi<12?SD_MONTHS[mi]+' ':'')+m[1], full};
+  }
+  // series key -> games, oldest release first (no release date = last), then by name
+  function sdGamesBySeries(){
+    const map=new Map();
+    GAMES.forEach(g=>{
+      const raw=String(g?.series||'').trim();
+      if(!raw || raw.toUpperCase()==='SOLO') return;
+      const k=norm(raw);
+      if(!map.has(k)) map.set(k,[]);
+      map.get(k).push(g);
+    });
+    const rel=g=>{const d=String(g.releaseDate||'').slice(0,10);return /^\d{4}/.test(d)?d:'9999-12-31';};
+    map.forEach(arr=>arr.sort((a,b)=>rel(a).localeCompare(rel(b))||String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'})));
+    return map;
+  }
+  function sdGameRows(games){
+    return games.map((g,i)=>{
+      const st=sdStatus(g), rel=sdRelease(g);
+      const last=latestPlayDate(g.id,g.name);
+      const dd=last?daysSinceLastPlayed(last):null;
+      return `<div class="sd-game st-${st.cls}">
+        <span class="sd-idx" aria-hidden="true">${i+1}</span>
+        <div class="sd-game-name">${gameNameLink(g.name||'—')}</div>
+        <div class="sd-game-meta">
+          ${rel.text?`<span class="sd-pill sd-date" title="${esc(rel.full)}">${sdIcon('calendar')}${esc(rel.text)}</span>`:''}
+          <span class="sd-pill sd-status">${sdIcon(st.icon)}${esc(st.label)}</span>
+          <span class="sd-pill sd-days${dd==null?' none':''}" title="${dd==null?'Never played':'Days since last played'}">${sdIcon('clock')}${dd==null?'—':fmt(dd)+'d'}</span>
+          <button type="button" class="sd-hist sd-hist-sm" data-game-id="${esc(g.id)}" title="Game history" aria-label="Game history">${sdIcon('history')}</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function sdGroupHTML(series,key,games,open){
+    const done=games.filter(g=>String(g.playingState||'').trim().toLowerCase()==='done').length;
+    const pct=games.length?Math.round(done/games.length*100):0;
+    return `<section class="sd-group${open?' open':''}" data-key="${esc(key)}">
+      <div class="sd-row-wrap">
+        <button type="button" class="sd-row" data-series-key="${esc(key)}" aria-expanded="${open?'true':'false'}">
+          <span class="sd-chev">${sdIcon('chevron')}</span>
+          <span class="sd-badge">${sdIcon('gamepad')}</span>
+          <span class="sd-info">
+            <span class="sd-name">${esc(series)}</span>
+            <span class="sd-prog"><span class="sd-bar"><i style="width:${pct}%"></i></span><em>${fmt(done)}/${fmt(games.length)} completed</em></span>
+          </span>
+          <span class="sd-chips">
+            <span class="sd-chip games" title="Games">${sdIcon('gamepad')}<b>${fmt(games.length)}</b></span>
+            <span class="sd-chip pct" title="Completed">${sdIcon('check')}<b>${fmt(pct)}%</b></span>
+          </span>
+        </button>
+        <button type="button" class="sd-hist" data-series-history="${esc(key)}" title="Series history">${sdIcon('history')}<span>History</span></button>
+      </div>
+      <div class="sd-games"${open?'':' hidden'}></div>
+    </section>`;
+  }
+
   function renderSeriesDirectory(el){
     const allSeriesList=librarySeriesList();
-    const query=norm(seriesDirectorySearch);
-    const seriesList=query
-      ? allSeriesList.filter(series=>norm(series).startsWith(query))
-      : allSeriesList;
     if(!allSeriesList.length){
       el.innerHTML='<div class="empty-state">No series found in the Library.</div>';
       return;
     }
+    const bySeries=sdGamesBySeries();
+    let totalGames=0, doneGames=0;
+    allSeriesList.forEach(s=>{
+      const arr=bySeries.get(norm(s))||[];
+      totalGames+=arr.length;
+      doneGames+=arr.filter(g=>String(g.playingState||'').trim().toLowerCase()==='done').length;
+    });
+    const overallPct=totalGames?Math.round(doneGames/totalGames*100):0;
 
-    el.innerHTML=`<div class="series-directory">
-      <div class="series-directory-title">
-        <div>
-          <h2>SERIES</h2>
-          <p>${query ? `${fmt(seriesList.length)} matching series` : `${fmt(seriesList.length)} series available in the Library`}</p>
+    el.innerHTML=`<div class="series-directory sd">
+      <header class="sd-head">
+        <div class="sd-head-main">
+          <span class="sd-head-ic">${sdIcon('layers')}</span>
+          <div>
+            <h2>SERIES</h2>
+            <p id="sd-sub"></p>
+          </div>
         </div>
-        <div class="series-directory-tools">
-          <div class="series-directory-search">
-            <span class="series-search-icon" aria-hidden="true">⌕</span>
+        <div class="sd-tools">
+          <label class="sd-search">${sdIcon('search')}
             <input type="search" id="series-directory-search" value="${esc(seriesDirectorySearch)}"
               placeholder="Search series..." autocomplete="off" aria-label="Search series">
-          </div>
-          <button type="button" class="series-directory-tool" id="series-expand-all">⌄ <span>Expand all</span></button>
-          <button type="button" class="series-directory-tool" id="series-collapse-all">⌃ <span>Collapse all</span></button>
+          </label>
+          <button type="button" class="sd-btn" id="series-expand-all">${sdIcon('expand')}<span>Expand all</span></button>
+          <button type="button" class="sd-btn" id="series-collapse-all">${sdIcon('collapse')}<span>Collapse all</span></button>
         </div>
-      </div>
-      <div class="series-directory-list">
-        ${seriesList.length ? seriesList.map(series=>{
-          const key=norm(series);
-          // Games inside a series: oldest -> newest by release date (no date = last), then by name.
-          const relKey=g=>{const d=String(g.releaseDate||'').slice(0,10);return /^\d{4}/.test(d)?d:'9999-12-31';};
-          const games=GAMES.filter(g=>norm(g.series)===key)
-            .sort((a,b)=>relKey(a).localeCompare(relKey(b))||String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'}));
-          const open=expandedSeriesKey===key || expandedSeriesKey==='__ALL__';
-          const completedGames=games.filter(g=>String(g.playingState||'').trim().toLowerCase()==='done').length;
-          const completion=games.length ? Math.round((completedGames/games.length)*100) : 0;
-          return `<div class="series-directory-group ${open?'open':''}">
-            <div class="series-directory-row-wrap">
-              <button type="button" class="series-directory-row" data-series-key="${esc(key)}" aria-expanded="${open?'true':'false'}">
-                <span class="series-directory-chevron" aria-hidden="true">${open?'▾':'▸'}</span>
-                <span class="series-directory-name">${esc(series)}</span>
-                <span class="series-directory-stats" aria-label="${fmt(games.length)} games, ${fmt(completion)}% complete">
-                  <span class="series-stat-circle games"><strong>${fmt(games.length)}</strong><small>GAMES</small></span>
-                  <span class="series-stat-circle completion"><strong>${fmt(completion)}%</strong><small>DONE</small></span>
-                </span>
-              </button>
-              <button type="button" class="series-history-btn" data-series-history="${esc(key)}" title="History">History</button>
-            </div>
-            <div class="series-directory-games" ${open?'':'hidden'}>
-              ${games.map(g=>{
-                const last=latestPlayDate(g.id,g.name);
-                const days=last&&daysSinceLastPlayed(last)!=null?daysSinceLastPlayed(last):null;
-                const stRaw=String(g.playingState||'').trim(), stKey=stRaw.toLowerCase();
-                const stCls=stKey==='done'?'done':(stKey==='brand-new'?'new':'other');
-                const stLabel=stKey==='done'?'Completed':(stKey==='brand-new'?'Not played yet':(stRaw||'—'));
-                const rel=String(g.releaseDate||'').slice(0,10);
-                return `<div class="series-directory-game">
-                  <div class="series-game-main">${gameNameLink(g.name||'—')}</div>
-                  <div class="series-game-meta">
-                    ${rel?`<span class="series-release-date" title="Release date">${esc(rel)}</span>`:''}
-                    <span class="series-game-status ${stCls}">${esc(stLabel)}</span>
-                    ${days!=null?`<span class="series-last-played-days">${fmt(days)}</span>`:`<span class="series-last-played-days never">—</span>`}
-                    <button type="button" class="series-history-btn game-history-btn" data-game-id="${esc(g.id)}" title="History">History</button>
-                  </div>
-                </div>`;
-              }).join('')}
-            </div>
-          </div>`;
-        }).join('') : '<div class="empty-state">No matching series found.</div>'}
-      </div>
+      </header>
+      <div class="sd-list" id="sd-list"></div>
     </div>`;
 
-    const searchInput=el.querySelector('#series-directory-search');
-    searchInput?.addEventListener('input',()=>{
-      seriesDirectorySearch=searchInput.value;
-      renderSeriesDirectory(el);
-      const nextInput=el.querySelector('#series-directory-search');
-      if(nextInput){
-        nextInput.focus();
-        nextInput.setSelectionRange(nextInput.value.length,nextInput.value.length);
+    const root=el.querySelector('.series-directory');
+    const listEl=root.querySelector('#sd-list');
+    const subEl=root.querySelector('#sd-sub');
+    const input=root.querySelector('#series-directory-search');
+
+    const currentList=()=>{
+      const q=norm(seriesDirectorySearch);
+      return q?allSeriesList.filter(s=>norm(s).startsWith(q)):allSeriesList;
+    };
+    const fillGroup=grp=>{
+      const box=grp.querySelector('.sd-games');
+      if(!box || box.dataset.filled==='1') return;
+      box.innerHTML=sdGameRows(bySeries.get(grp.dataset.key)||[]);
+      box.dataset.filled='1';
+    };
+    // Fill groups a few at a time so opening many series never blocks the page.
+    const fillMany=groups=>{
+      const queue=[...groups];
+      const step=()=>{
+        if(!root.isConnected) return;
+        queue.splice(0,4).forEach(fillGroup);
+        if(queue.length) requestAnimationFrame(step);
+      };
+      step();
+    };
+    const setOpen=(grp,open,fillNow=true)=>{
+      grp.classList.toggle('open',open);
+      grp.querySelector('.sd-row')?.setAttribute('aria-expanded',open?'true':'false');
+      const box=grp.querySelector('.sd-games');
+      if(box) box.hidden=!open;
+      if(open && fillNow) fillGroup(grp);
+    };
+    const paint=()=>{
+      const list=currentList();
+      subEl.textContent=seriesDirectorySearch.trim()
+        ? `${fmt(list.length)} matching series`
+        : `${fmt(allSeriesList.length)} series • ${fmt(totalGames)} games • ${fmt(overallPct)}% completed`;
+      if(!list.length){
+        listEl.innerHTML='<div class="empty-state">No matching series found.</div>';
+        return;
       }
+      listEl.innerHTML=list.map(series=>{
+        const key=norm(series);
+        return sdGroupHTML(series,key,bySeries.get(key)||[],openSeriesKeys.has(key));
+      }).join('');
+      fillMany(listEl.querySelectorAll('.sd-group.open'));
+    };
+    paint();
+
+    input.addEventListener('input',()=>{
+      seriesDirectorySearch=input.value;
+      paint();
     });
 
-    el.querySelector('#series-expand-all')?.addEventListener('click',()=>{
-      expandedSeriesKey='__ALL__';
-      renderSeriesDirectory(el);
-    });
-    el.querySelector('#series-collapse-all')?.addEventListener('click',()=>{
-      expandedSeriesKey='';
-      renderSeriesDirectory(el);
-    });
-    el.querySelectorAll('.series-directory-row').forEach(row=>{
-      row.addEventListener('click',()=>{
-        const key=row.dataset.seriesKey||'';
-        expandedSeriesKey=(expandedSeriesKey===key)?'':key;
-        renderSeriesDirectory(el);
-      });
-    });
-    el.querySelectorAll('[data-game-id]').forEach(btn=>{
-      btn.addEventListener('click',e=>{
+    root.addEventListener('click',e=>{
+      const seriesHist=e.target.closest('[data-series-history]');
+      if(seriesHist){
         e.stopPropagation();
-        const game=GAMES.find(g=>String(g.id)===String(btn.dataset.gameId));
-        if(game) openSeriesHistory({game});
-      });
-    });
-    el.querySelectorAll('[data-series-history]').forEach(btn=>{
-      btn.addEventListener('click',e=>{
-        e.stopPropagation();
-        const series=seriesList.find(s=>norm(s)===norm(btn.dataset.seriesHistory));
+        const series=allSeriesList.find(s=>norm(s)===norm(seriesHist.dataset.seriesHistory));
         if(series) openSeriesHistory({series});
-      });
+        return;
+      }
+      const gameHist=e.target.closest('[data-game-id]');
+      if(gameHist){
+        e.stopPropagation();
+        const game=GAMES.find(g=>String(g.id)===String(gameHist.dataset.gameId));
+        if(game) openSeriesHistory({game});
+        return;
+      }
+      if(e.target.closest('#series-expand-all')){
+        const groups=[...listEl.querySelectorAll('.sd-group')];
+        groups.forEach(g=>{openSeriesKeys.add(g.dataset.key);setOpen(g,true,false);});
+        fillMany(groups);
+        return;
+      }
+      if(e.target.closest('#series-collapse-all')){
+        openSeriesKeys.clear();
+        listEl.querySelectorAll('.sd-group').forEach(g=>setOpen(g,false));
+        return;
+      }
+      const row=e.target.closest('.sd-row');
+      if(row){
+        const grp=row.closest('.sd-group');
+        const open=!grp.classList.contains('open');
+        if(open) openSeriesKeys.add(grp.dataset.key); else openSeriesKeys.delete(grp.dataset.key);
+        setOpen(grp,open);
+      }
     });
   }
 
