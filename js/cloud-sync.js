@@ -117,6 +117,11 @@ function patchLocalStorage() {
   window.__GameVaultNativeRemoveItem = nativeRemoveItem;
 
   proto.setItem = function(key, value) {
+    // شبكة أمان الصلاحيات: ما نكتبش (محليًا ولا للسحابة) لو اليوزر مالوش صلاحية على المفتاح ده
+    if (!applyingRemote && SYNC_KEYS.includes(key) && window.GVPerms && !window.GVPerms.canWriteKey(key)) {
+      window.GVPerms.denied(key);
+      return;
+    }
     nativeSetItem(key, value);
     if (syncReady && db && !applyingRemote && SYNC_KEYS.includes(key)) {
       queueCloudWrite(key, value);
@@ -557,7 +562,9 @@ async function init() {
 // (تحميل البيانات، الاتصال بـ Firestore، تحميل app.js...). لو مش
 // متحمّل (تم حذفه لأي سبب) نشتغل عادي زي الأول.
 if (window.GameVaultAuthReady) {
-  window.GameVaultAuthReady.then(init);
+  window.GameVaultAuthReady
+    .then(function () { return window.GameVaultPermsReady; }) // استنى تحميل الصلاحيات قبل قراءة أي بيانات
+    .then(init);
 } else {
   init();
 }

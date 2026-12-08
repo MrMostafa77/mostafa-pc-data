@@ -1,20 +1,84 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---------- دوال الصلاحيات ----------
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/gv_users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function prof() { return get(profilePath()).data; }
+
+    // يوزر له بروفايل + موافَق عليه + مش معطّل
+    function active() {
+      return hasProfile()
+        && prof().get('approved', false) == true
+        && prof().get('disabled', false) != true;
+    }
+    function isAdmin() { return active() && prof().get('role', 'user') == 'admin'; }
+    function can(p) {
+      return isAdmin() || (active() && prof().get('perms', {}).get(p, false) == true);
+    }
+
+    // أي مجموعة بيانات محتاجة أنهي صلاحية للكتابة
+    function canWriteKey(key) {
+      return (key in ['gameVault_dateRecords_v4', 'mostafa_pc_date_options_v1', 'gameVault_bestYearGaming_v1']) ? can('dates')
+           : (key == 'mostafa_pc_deleted_games_v1') ? can('delete')
+           : can('edit');
+    }
+
+    // ---------- بيانات المشروع ----------
     match /gamevault/{doc} {
-      allow read, write: if request.auth != null;
+      allow read: if active();
+      allow write: if isAdmin();
     }
+
     match /gamevault_store/{key} {
-      allow read, write: if request.auth != null;
+      allow read: if active();
+      allow write: if canWriteKey(key);
       match /chunks/{chunkId} {
-        allow read, write: if request.auth != null;
+        allow read: if active();
+        allow write: if canWriteKey(key);
       }
     }
+
     match /covers/{gameId} {
-      allow read, write: if request.auth != null;
+      allow read: if active();
+      allow write: if can('edit');
       match /chunks/{chunkId} {
-        allow read, write: if request.auth != null;
+        allow read: if active();
+        allow write: if can('edit');
       }
+    }
+
+    // ---------- المستخدمين والصلاحيات ----------
+    match /gv_users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow create: if
+        // 1) الأدمن بيعمل يوزر جديد
+        isAdmin()
+        // 2) أول مرة: أول واحد يبقى أدمن (قبل ما أي أدمن يتسجل)
+        || (signedIn() && request.auth.uid == uid
+            && !exists(/databases/$(database)/documents/gv_meta/admin)
+            && request.resource.data.role == 'admin'
+            && request.resource.data.approved == true)
+        // 3) يوزر قديم بيطلب موافقة: بروفايل فاضي وغير موافَق عليه
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['username', 'role', 'perms', 'approved', 'disabled', 'createdAt'])
+            && request.resource.data.role == 'user'
+            && request.resource.data.approved == false
+            && request.resource.data.perms == {});
+
+      allow update, delete: if isAdmin();
+    }
+
+    // علامة "تم تعيين الأدمن الأول" — بتتكتب مرة واحدة وبعدها تتقفل
+    match /gv_meta/{doc} {
+      allow read: if signedIn();
+      allow create: if doc == 'admin' && signedIn()
+        && !exists(/databases/$(database)/documents/gv_meta/admin)
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
     }
   }
 }
