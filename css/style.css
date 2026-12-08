@@ -1079,6 +1079,7 @@ nav#tabnav .tabnav-btn[data-tab="reports-section"] .tab-icon{
 @media(max-width:700px){.report-rank-grid{grid-template-columns:1fr}.report-progress{width:90px}}
 
 .dt-year-filter{min-width:170px;cursor:pointer;}
+.dt-month-filter{min-width:150px;cursor:pointer;}
 
 /* v14: compact dark filters for Game Dates */
 #dates-section .dates-metrics{display:flex;align-items:stretch;justify-content:center;gap:10px;margin-inline-start:auto;flex:0 0 auto;}
