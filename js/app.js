@@ -4388,34 +4388,13 @@ if(type==='overview'){
     const btn=document.getElementById('backup-project-btn');
     const status=document.getElementById('backup-status');
     if(btn)btn.disabled=true;
-    if(status){status.hidden=false;status.textContent='Preparing project backup…';}
+    if(status){status.hidden=false;status.textContent='Preparing full backup…';}
     try{
-      if(!window.JSZip) throw new Error('Backup engine is not available. Check your internet connection.');
-      const response=await fetch('backup-project.zip',{cache:'no-store'});
-      if(!response.ok) throw new Error('Project backup package was not found.');
-      const zip=await JSZip.loadAsync(await response.arrayBuffer());
-      const snapshot={
-        exportedAt:new Date().toISOString(),
-        userGames:loadJSON(USERGAMES_KEY,[]),
-        overrides:loadJSON(OVERRIDES_KEY,{}),
-        dateRecords:loadJSON(DATE_RECORDS_KEY,[]),
-        sizeOverrides:loadJSON(SIZE_OVERRIDES_KEY,{}),
-        sizeDeleted:loadJSON(SIZE_DELETED_KEY,[]),
-        capacities:loadJSON(CAP_KEY,{}),
-        driveOtherSpace:loadJSON(OTHER_KEY,{}),
-        hiddenDrives:loadJSON(HIDDEN_DRIVES_KEY,[]),
-        favorites:loadJSON(FAVORITES_KEY,[]),
-        gameTags:loadJSON(TAGS_KEY,{}),
-        gameOfTheYear:loadJSON(GOTY_KEY,{}),
-        upcomingGames:loadUpcomingIds()
-      };
-      zip.file('backup/current-local-data.json',JSON.stringify(snapshot,null,2));
-      zip.file('backup/README.txt','This backup contains the complete project files plus the current browser-local data snapshot. Restore the project files first, then restore local data from backup/current-local-data.json if needed.');
-      const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
-      const url=URL.createObjectURL(blob), a=document.createElement('a');
-      a.href=url; a.download=`Mostafa-PC-Data-Backup-${new Date().toISOString().slice(0,10)}.zip`;
-      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-      if(status){status.textContent='Backup ZIP created successfully.';setTimeout(()=>status.hidden=true,3500);}
+      if(!window.GameVaultBackup) throw new Error('Backup module is not loaded. Refresh the page and try again.');
+      const b=await window.GameVaultBackup.download();
+      const s=b.summary||{};
+      const msg='Backup saved: '+(s.userGames||0)+' added games, '+(s.editedGames||0)+' edited, '+(s.playDateRecords||0)+' play records, '+Object.keys(b.covers||{}).length+' covers.';
+      if(status){status.textContent=msg;setTimeout(()=>status.hidden=true,6000);}
     }catch(err){
       console.error(err);
       if(status){status.textContent='Backup failed: '+(err?.message||'Unknown error');setTimeout(()=>status.hidden=true,5000);}

@@ -41,6 +41,20 @@
     return { data: data || {}, meta: meta || {} };
   }
 
+  // ملخص مقروء بيتكتب في أول ملف النسخة عشان تتأكد إن كل التغييرات جوّاه
+  function summarize(keys) {
+    const parse = k => { try { return JSON.parse(keys[k]); } catch (e) { return null; } };
+    const len = v => (Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0));
+    return {
+      userGames: len(parse('gameVault_userGames_v1')),
+      editedGames: len(parse('gameVault_fieldOverrides_v1')),
+      playDateRecords: len(parse('gameVault_dateRecords_v4')),
+      deletedGames: len(parse('mostafa_pc_deleted_games_v1')),
+      favorites: len(parse('gameVault_favorites_v1')),
+      upcomingGames: len(parse('gameVault_upcomingGames_v1'))
+    };
+  }
+
   async function buildBackup(includeCovers) {
     const keys = {};
     syncKeys().forEach(k => {
@@ -51,6 +65,7 @@
       format: 'gamevault-backup', version: 1,
       createdAt: new Date().toISOString(),
       projectId: projectId(),
+      summary: summarize(keys),
       keys: keys,
       covers: {}
     };
@@ -273,6 +288,16 @@
     b.onclick = open;
     document.body.appendChild(b);
   }
+
+  // بيستخدمه زرار 💾 Backup في الهيدر: نفس النسخة الكاملة (بيانات + أغلفة)
+  window.GameVaultBackup = {
+    download: async function () {
+      await waitForSync(6000); // استنى أي تعديل لسه بيترفع للسحابة
+      const b = await buildBackup(true);
+      downloadJson(b, fileName(''));
+      return b;
+    }
+  };
 
   function start() {
     if (window.GameVaultAuthReady && typeof window.GameVaultAuthReady.then === 'function') {
