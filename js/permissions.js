@@ -43,9 +43,13 @@
     can: function (p) { return state.admin === true || state.perms[p] === true; },
     isAdmin: function () { return state.admin === true; },
     canWriteKey: function (key) {
-      if (DATES_KEYS.indexOf(key) !== -1) return GVPerms.can('dates');
-      if (key === DELETE_KEY) return GVPerms.can('delete');
-      return GVPerms.can('edit');
+      var c = GVPerms.can;
+      if (key === 'gameVault_dateRecords_v4') return c('dates') || c('delete');
+      if (DATES_KEYS.indexOf(key) !== -1) return c('dates');
+      if (key === DELETE_KEY) return c('delete');
+      if (key === 'gameVault_fieldOverrides_v1') return c('edit') || c('dates') || c('delete');
+      if (key === 'gameVault_userGames_v1') return c('edit') || c('delete');
+      return c('edit');
     },
     denied: function () {
       toast(t('ليس لديك صلاحية لهذا الإجراء', 'You do not have permission for this action'));

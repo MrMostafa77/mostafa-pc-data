@@ -20,9 +20,14 @@ service cloud.firestore {
     }
 
     // أي مجموعة بيانات محتاجة أنهي صلاحية للكتابة
+    // (بعض العمليات بتكتب في أكتر من مجموعة: إضافة تاريخ لعب بتحدّث بيانات اللعبة،
+    //  وحذف لعبة بينضّف الألعاب المضافة والتواريخ، عشان كده الصلاحيات دي متداخلة)
     function canWriteKey(key) {
-      return (key in ['gameVault_dateRecords_v4', 'mostafa_pc_date_options_v1', 'gameVault_bestYearGaming_v1']) ? can('dates')
+      return (key == 'gameVault_dateRecords_v4') ? (can('dates') || can('delete'))
+           : (key in ['mostafa_pc_date_options_v1', 'gameVault_bestYearGaming_v1']) ? can('dates')
            : (key == 'mostafa_pc_deleted_games_v1') ? can('delete')
+           : (key == 'gameVault_fieldOverrides_v1') ? (can('edit') || can('dates') || can('delete'))
+           : (key == 'gameVault_userGames_v1') ? (can('edit') || can('delete'))
            : can('edit');
     }
 
@@ -43,10 +48,10 @@ service cloud.firestore {
 
     match /covers/{gameId} {
       allow read: if active();
-      allow write: if can('edit');
+      allow write: if can('edit') || can('delete');
       match /chunks/{chunkId} {
         allow read: if active();
-        allow write: if can('edit');
+        allow write: if can('edit') || can('delete');
       }
     }
 
