@@ -4123,3 +4123,26 @@ body.light .sd{
   .rmd .rmd-lant{display:none}
   .rmd .rmd-games{grid-template-columns:1fr}
 }
+
+/* ===== Multi-criteria scores (Library rating tool + Reports -> Game of the Year table) ===== */
+.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:8px}
+.score-cell{display:flex;flex-direction:column;gap:4px;font-size:.82rem;font-weight:800}
+.score-cell .tool-input{padding:9px 10px;text-align:center;font-variant-numeric:tabular-nums}
+.score-total{margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(212,167,44,.12);border:1px solid rgba(212,167,44,.4);font-weight:800}
+.score-total b{font-size:1.3rem;color:#f5c94a;margin:0 4px}
+.score-total small{opacity:.7;font-weight:700}
+.goty-score-wrap{overflow-x:auto}
+.goty-table{min-width:760px}
+.goty-table th,.goty-table td{text-align:center;white-space:nowrap}
+.goty-table td.goty-gname{text-align:start;white-space:normal;min-width:150px}
+.goty-rank{font-weight:900;opacity:.75;font-variant-numeric:tabular-nums}
+.goty-score{width:56px;box-sizing:border-box;padding:6px 4px;border-radius:8px;text-align:center;font:inherit;font-weight:800;font-variant-numeric:tabular-nums;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(212,167,44,.4);outline:none}
+.goty-score:focus{border-color:#f5c94a;box-shadow:0 0 0 2px rgba(245,201,74,.25)}
+.goty-total b{font-size:1.05rem;color:#f5c94a}
+.goty-total small{opacity:.65}
+.goty-trow.is-winner td{background:rgba(245,201,74,.12)}
+.goty-trophy{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;cursor:pointer;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.goty-trophy input{position:absolute;opacity:0;pointer-events:none}
+.goty-trophy.on{color:#17120a;background:linear-gradient(90deg,rgba(212,167,44,.95),rgba(245,201,74,1));border-color:#f5c94a}
+body.light .goty-score{background:#fff}
+@media(max-width:760px){.goty-score{width:48px}}

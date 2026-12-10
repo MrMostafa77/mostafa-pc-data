@@ -21,6 +21,10 @@
   const FAVORITES_KEY = 'gameVault_favorites_v1';
   const TAGS_KEY = 'gameVault_gameTags_v1';
   const GOTY_KEY = 'gameVault_goty_v1';
+  // Multi-criteria game scores: { "<gameId>": { Gameplay: 4.5, Story: 4, ... } } (each 0-5, step 0.5).
+  // The average of the rated criteria x2 becomes the game's "Game Rating (1-10)" automatically.
+  const SCORES_KEY = 'gameVault_scores_v1';
+  const SCORE_CRITERIA = ['Gameplay','Soundtracks','Graphic','Missions','Story','Performance','Characters'];
   const UPCOMING_GAMES_KEY = 'gameVault_upcomingGames_v1'; // manual Home list (unlimited, same behaviour as Playing Now)
 
   function loadJSON(key, fallback){
@@ -1479,6 +1483,31 @@
     return added>=oneMonthAgo && added<=now;
   }
 
+  /* ================= MULTI-CRITERIA SCORES ================= */
+  function scoresLoad(){const d=loadJSON(SCORES_KEY,{}); return (d&&typeof d==='object'&&!Array.isArray(d))?d:{};}
+  function scoreRound(n){return Math.round(n*2)/2;}
+  function gameScores(id){const s=scoresLoad()[String(id)]; return (s&&typeof s==='object')?s:{};}
+  // sc -> {count,sum,avg5,rating10} or null when nothing is rated
+  function scoreTotals(sc){
+    const vals=SCORE_CRITERIA.map(c=>sc&&sc[c]).filter(v=>typeof v==='number'&&Number.isFinite(v));
+    if(!vals.length) return null;
+    const sum=vals.reduce((a,b)=>a+b,0), avg5=sum/vals.length;
+    return {count:vals.length,sum,avg5,rating10:Math.min(10,Math.max(1,Math.round(avg5*2*10)/10))};
+  }
+  function scoresSave(id,sc){
+    const d=scoresLoad(), clean={};
+    SCORE_CRITERIA.forEach(c=>{if(typeof sc[c]==='number'&&Number.isFinite(sc[c]))clean[c]=sc[c];});
+    if(Object.keys(clean).length) d[String(id)]=clean; else delete d[String(id)];
+    saveJSON(SCORES_KEY,d);
+  }
+  // Writes the final numeric rating the same way the Library "Edit Rating" tool does
+  function applyGameRating(id,n){
+    id=Number(id);
+    if(userGames.some(x=>Number(x.id)===id)){const ug=userGames.find(x=>Number(x.id)===id);ug.rating=n;saveJSON(USERGAMES_KEY,userGames);}
+    else{overrides[id]=Object.assign({},overrides[id]||{},{rating:n});saveJSON(OVERRIDES_KEY,overrides);}
+  }
+  const fmtScore=n=>String(Math.round(n*10)/10);
+
   function numericGameRating(g){
     const n=Number(g?.rating);
     return Number.isFinite(n) && n>=1 && n<=10 ? n : null;
@@ -1527,9 +1556,12 @@
         <button type="button" class="tool-save-btn" id="tool-tags-save">💾 Save Tags & Collection</button>
       </div>`;
     } else if(mode==='rating'){
-      const n=numericGameRating(g);
+      const n=numericGameRating(g), sc0=gameScores(d.id), t0=scoreTotals(sc0);
       body.innerHTML=quick+`<div class="game-tool-section"><div class="game-tool-section-title">Edit Game Rating (1-10)</div>
-        <label class="tool-label">Rating</label><input id="tool-rating-input" class="tool-input" type="number" inputmode="decimal" min="1" max="10" step="0.1" value="${n!=null?n:''}" placeholder="1 - 10">
+        <p class="tool-hint">Score each aspect out of 5. The total fills the final rating automatically.</p>
+        <div class="score-grid">${SCORE_CRITERIA.map(c=>`<label class="score-cell"><span>${c}</span><input class="tool-input score-input" data-crit="${c}" type="number" inputmode="decimal" min="0" max="5" step="0.5" placeholder="0 - 5" value="${sc0[c]!=null?sc0[c]:''}"></label>`).join('')}</div>
+        <div class="score-total">Total <b id="score-total-out">${t0?fmtScore(t0.rating10):'—'}</b> / 10 <small id="score-sum-out">${t0?'('+fmtScore(t0.sum)+' / '+(t0.count*5)+')':''}</small></div>
+        <label class="tool-label">Final rating (1-10)</label><input id="tool-rating-input" class="tool-input" type="number" inputmode="decimal" min="1" max="10" step="0.1" value="${n!=null?n:''}" placeholder="1 - 10">
         <button type="button" class="tool-save-btn" id="tool-rating-save">💾 Save Rating</button>
       </div>`;
     } else {
@@ -1552,11 +1584,23 @@
       else {overrides[d.id]=Object.assign({},overrides[d.id]||{}, {collection:collection||null});saveJSON(OVERRIDES_KEY,overrides);}
       saveGameToolsState(); rebuildGamesArray(); renderResultsKeepGame(d.id); openGameTools(GAMES.find(x=>Number(x.id)===d.id),'tags');
     });
+    const critInputs=body.querySelectorAll('.score-input');
+    const readCrit=()=>{const sc={}; critInputs.forEach(i=>{const raw=i.value.trim(); if(raw==='')return; const v=Number(raw); if(Number.isFinite(v)) sc[i.dataset.crit]=scoreRound(Math.min(5,Math.max(0,v)));}); return sc;};
+    const updTotal=setRating=>{
+      const t=scoreTotals(readCrit()), out=body.querySelector('#score-total-out'), sumEl=body.querySelector('#score-sum-out'), ri=body.querySelector('#tool-rating-input');
+      if(out) out.textContent=t?fmtScore(t.rating10):'—';
+      if(sumEl) sumEl.textContent=t?'('+fmtScore(t.sum)+' / '+(t.count*5)+')':'';
+      if(setRating && t && ri) ri.value=t.rating10;
+    };
+    critInputs.forEach(i=>i.addEventListener('input',()=>updTotal(true)));
     body.querySelector('#tool-rating-save')?.addEventListener('click',()=>{
-      let n=Number(body.querySelector('#tool-rating-input')?.value);
+      const sc=readCrit(), tot=scoreTotals(sc);
+      scoresSave(d.id,sc);
+      const raw=String(body.querySelector('#tool-rating-input')?.value??'').trim();
+      let n=raw===''?null:Number(raw);
+      if(n==null) n=tot?tot.rating10:null;
       n=Number.isFinite(n)?Math.min(10,Math.max(1,Math.round(n*10)/10)):null;
-      if(userGames.some(x=>Number(x.id)===d.id)){const ug=userGames.find(x=>Number(x.id)===d.id);ug.rating=n;saveJSON(USERGAMES_KEY,userGames);}
-      else{overrides[d.id]=Object.assign({},overrides[d.id]||{},{rating:n});saveJSON(OVERRIDES_KEY,overrides);}
+      applyGameRating(d.id,n);
       rebuildGamesArray(); renderResultsKeepGame(d.id);
       showLibrarySaveSuccess(); openGameTools(GAMES.find(x=>Number(x.id)===d.id),'quick');
     });
@@ -4018,8 +4062,8 @@ function matchSizes(list,games,minScore){
   }
   // true when removing this nominee would throw away cards or the winner mark
   function gotyHasWork(y,id){
-    const yd=gotyYearData(gotyLoad(),y), n=yd.nominees[id];
-    return !!(n&&((Array.isArray(n.cards)&&n.cards.length)||yd.winner===id));
+    const yd=gotyYearData(gotyLoad(),y);
+    return yd.winner===id;
   }
   function gotyRemoveNominee(y,id){
     gotyMutate(y,d=>{delete d.nominees[id]; if(d.winner===id)d.winner=null;});
@@ -4029,30 +4073,31 @@ function matchSizes(list,games,minScore){
     const yd=gotyYearData(data,y);
     const byId=new Map(games.map(g=>[String(g.id),g]));
     const winnerGame=yd.winner?byId.get(yd.winner):null;
-    const list=games.filter(g=>yd.nominees[String(g.id)]).sort(gotyByName);
+    const list=games.filter(g=>yd.nominees[String(g.id)]).map(g=>({g,sc:gameScores(g.id)})).map(x=>Object.assign(x,{t:scoreTotals(x.sc)}))
+      .sort((p,q)=>((q.t?q.t.rating10:-1)-(p.t?p.t.rating10:-1))||gotyByName(p.g,q.g));
     const summary=`<span class="goty-year-title">${y}</span><span class="goty-winner-label">${winnerGame?gotyIcon(GOTY_TROPHY,16)+'<span>'+esc(winnerGame.name)+'</span>':''}</span><span class="ramadan-count-circle" title="Nominees">${fmt(list.length)}</span>`;
-    const rows=list.map(g=>{
-      const id=String(g.id), nom=yd.nominees[id], isWin=yd.winner===id;
-      const cards=Array.isArray(nom.cards)?nom.cards:[];
-      const trayOpen=!!gotyUI.tray[y+':'+id];
-      const chips=cards.map(c=>{const def=gotyCardDef(c); return `<span class="goty-chip" style="--c:${def?def.rgb:'212,167,44'}">${def?gotyIcon(def.svg,16):''}<span>${esc(c)}</span><button type="button" class="goty-chip-x" data-card="${esc(c)}" title="Remove card" aria-label="Remove ${esc(c)}">×</button></span>`;}).join('');
-      const tiles=GOTY_CARDS.map(c=>{const has=cards.includes(c.id); return `<button type="button" class="goty-tile${has?' has':''}" data-card="${c.id}" style="--c:${c.rgb}" title="${has?'Click to remove':'Click to add'}"><span class="goty-tile-ic">${gotyIcon(c.svg,24)}</span><span>${c.id}</span></button>`;}).join('');
-      return `<div class="goty-row${isWin?' is-winner':''}" data-gid="${esc(id)}">
-        <div class="goty-line">
-          <span class="goty-name">${gameNameLink(g.name,'goty-link')}</span>
-          <span class="goty-chips">${chips}</span>
-          <button type="button" class="goty-addcard${trayOpen?' active':''}">${trayOpen?'Done':'+ Add card'}</button>
-          <label class="goty-win${isWin?' on':''}" title="Mark as Game of the Year"><input type="checkbox" class="goty-winner"${isWin?' checked':''}>${gotyIcon(GOTY_TROPHY,16)}<span>Game of the Year</span></label>
-          <button type="button" class="goty-remove" title="Remove from nominees" aria-label="Remove from nominees">×</button>
-        </div>
-        ${trayOpen?`<div class="goty-tray">${tiles}</div>`:''}
-      </div>`;
+    let rank=0;
+    const rows=list.map(({g,sc,t})=>{
+      const id=String(g.id), isWin=yd.winner===id;
+      const rk=t?(++rank):'—';
+      const cells=SCORE_CRITERIA.map(c=>`<td><input type="number" class="goty-score" data-crit="${c}" min="0" max="5" step="0.5" inputmode="decimal" placeholder="–" aria-label="${c}" value="${sc[c]!=null?sc[c]:''}"></td>`).join('');
+      return `<tr class="goty-trow${isWin?' is-winner':''}" data-gid="${esc(id)}">
+        <td class="goty-rank">${rk}</td>
+        <td class="goty-gname">${gameNameLink(g.name,'goty-link')}</td>
+        ${cells}
+        <td class="goty-total"${t?` title="${fmtScore(t.sum)} / ${t.count*5}"`:''}>${t?`<b>${fmtScore(t.rating10)}</b><small> /10</small>`:'—'}</td>
+        <td><label class="goty-trophy${isWin?' on':''}" title="Mark as Game of the Year"><input type="checkbox" class="goty-winner"${isWin?' checked':''}>${gotyIcon(GOTY_TROPHY,16)}</label></td>
+        <td><button type="button" class="goty-remove" title="Remove from nominees" aria-label="Remove from nominees">×</button></td>
+      </tr>`;
     }).join('');
+    const table=`<div class="dt-table-wrap report-table-wrap goty-score-wrap"><table class="dt-table report-table goty-table">
+      <thead><tr><th>#</th><th>Game</th>${SCORE_CRITERIA.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>${gotyIcon(GOTY_TROPHY,15)}</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
     const body=`<div class="goty-toolbar">
         <button type="button" class="goty-plus" title="Choose from the games released in ${y}"><b>+</b><span>Add game</span></button>
-        <span class="goty-hint">${list.length?fmt(list.length)+' nominee'+(list.length>1?'s':''):'No nominees yet'}</span>
+        <span class="goty-hint">${list.length?fmt(list.length)+' nominee'+(list.length>1?'s':'')+' · each aspect out of 5 · total = final rating (1-10) in the Library':'No nominees yet'}</span>
       </div>
-      <div class="goty-list">${rows||`<div class="goty-empty">Press <b>+ Add game</b> to choose the nominees from the games released in ${y}.</div>`}</div>`;
+      ${list.length?table:`<div class="goty-empty">Press <b>+ Add game</b> to choose the nominees from the games released in ${y}.</div>`}`;
     return {summary,body};
   }
   function gotyRefreshYear(el,y){
@@ -4093,7 +4138,7 @@ function matchSizes(list,games,minScore){
       if(cb.checked){
         gotyMutate(y,yd=>{if(!yd.nominees[id])yd.nominees[id]={cards:[]};});
       }else{
-        if(gotyHasWork(y,id) && !confirm('Remove this game from the nominees? Its cards will be deleted.')){cb.checked=true; return;}
+        if(gotyHasWork(y,id) && !confirm('Remove this game from the nominees? Its Game of the Year mark will be cleared (its scores are kept).')){cb.checked=true; return;}
         gotyRemoveNominee(y,id);
       }
       row.classList.toggle('on',cb.checked);
@@ -4110,7 +4155,7 @@ function matchSizes(list,games,minScore){
   }
   function gotyBind(el){
     if(el.__gotyBound) return; el.__gotyBound=true;
-    const ctx=t=>{const row=t.closest('.goty-row'), det=t.closest('.goty-year'); return {row,y:det?det.dataset.year:null,id:row?row.dataset.gid:null};};
+    const ctx=t=>{const row=t.closest('.goty-row, .goty-trow'), det=t.closest('.goty-year'); return {row,y:det?det.dataset.year:null,id:row?row.dataset.gid:null};};
     el.addEventListener('click',e=>{
       const t=e.target; if(!t.closest||!t.closest('.goty-year')) return;
       const {row,y,id}=ctx(t);
@@ -4129,12 +4174,28 @@ function matchSizes(list,games,minScore){
         gotyRefreshYear(el,y); return;
       }
       if(t.closest('.goty-remove')){
-        if(gotyHasWork(y,id) && !confirm('Remove this game from the nominees? Its cards will be deleted.')) return;
+        if(gotyHasWork(y,id) && !confirm('Remove this game from the nominees? Its Game of the Year mark will be cleared (its scores are kept).')) return;
         gotyRemoveNominee(y,id); gotyRefreshYear(el,y); return;
       }
     });
     el.addEventListener('change',e=>{
-      const t=e.target; if(!t.classList||!t.classList.contains('goty-winner')) return;
+      const t=e.target; if(!t.classList) return;
+      if(t.classList.contains('goty-score')){
+        const tr=t.closest('.goty-trow'); if(!tr) return;
+        const id=tr.dataset.gid, c=t.dataset.crit, raw=t.value.trim();
+        const sc=Object.assign({},gameScores(id));
+        const v=raw===''?NaN:Number(raw);
+        if(Number.isFinite(v)) sc[c]=scoreRound(Math.min(5,Math.max(0,v))); else delete sc[c];
+        t.value=sc[c]!=null?sc[c]:'';
+        scoresSave(id,sc);
+        const tot=scoreTotals(sc);
+        if(tot){ applyGameRating(id,tot.rating10); rebuildGamesArray(); }
+        const tc=tr.querySelector('.goty-total');
+        if(tc){ tc.innerHTML=tot?`<b>${fmtScore(tot.rating10)}</b><small> /10</small>`:'—'; tc.title=tot?fmtScore(tot.sum)+' / '+(tot.count*5):''; }
+        try{ if(typeof renderResults==='function') renderResults(); }catch(_){}
+        return;
+      }
+      if(!t.classList.contains('goty-winner')) return;
       const {row,y,id}=ctx(t); if(!row) return;
       gotyMutate(y,yd=>{ if(t.checked) yd.winner=id; else if(yd.winner===id) yd.winner=null; });
       gotyRefreshYear(el,y);
