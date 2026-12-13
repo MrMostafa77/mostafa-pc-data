@@ -24,7 +24,7 @@
   // Multi-criteria game scores: { "<gameId>": { Gameplay: 4.5, Story: 4, ... } } (each 0-5, step 0.5).
   // The average of the rated criteria x2 becomes the game's "Game Rating (1-10)" automatically.
   const SCORES_KEY = 'gameVault_scores_v1';
-  const SCORE_CRITERIA = ['Gameplay','Soundtracks','Graphic','Missions','Story','Performance','Characters'];
+  const SCORE_CRITERIA = ['Gameplay','Soundtracks','Graphic','Missions','Story','Performance','Characters','Inspire'];
   const UPCOMING_GAMES_KEY = 'gameVault_upcomingGames_v1'; // manual Home list (unlimited, same behaviour as Playing Now)
 
   function loadJSON(key, fallback){
@@ -107,6 +107,8 @@
       if(coverOverrides[g.id]) g.cover = coverOverrides[g.id];
       const ov = overrides[g.id];
       if(ov){ Object.assign(g, ov); }
+      // legacy "Epic" (was shown as Legendary before the 1-10 scale) is cleared until the game is re-rated
+      if(g.verdict==='Epic') g.verdict=null;
     });
   }
   rebuildGamesArray();
@@ -152,8 +154,18 @@
 
   const STATE_LABEL = {'Done':'مكتملة','Brand-New':'لم تُلعب بعد','Not-Completed':'غير مكتملة','Not-Rankable':'غير قابلة للتقييم','Installed':'مثبّتة','Playing Now':'قيد اللعب حاليًا'};
   // Final Rating: stored value -> display name (stored values stay as-is so existing data/sync is untouched)
-  const VERDICT_LABEL = {'Epic':'Legendary','NOSTALGIC':'Nostalgic','Great':'Great','Very-Good':'Very Good','Good':'Good','Not-Bad':'Not Bad','Bad':'Bad'};
-  const VERDICT_ORDER = ['Epic','NOSTALGIC','Great','Very-Good','Good','Not-Bad','Bad'];
+  // New scale (Total out of 10, rounded DOWN): 1-4 Bad | 5 Not Bad | 6 Good | 7 Very Good | 8 Great | 9 Epic | 10 Legendary.
+  // 'NOSTALGIC' stays a manual choice. The stored value for 9 is 'Epic-9' on purpose: the OLD stored value 'Epic'
+  // used to be displayed as "Legendary" and is now treated as "no rating" (see rebuildGamesArray) until the game is re-rated.
+  const VERDICT_LABEL = {'Legendary':'Legendary','Epic-9':'Epic','NOSTALGIC':'Nostalgic','Great':'Great','Very-Good':'Very Good','Good':'Good','Not-Bad':'Not Bad','Bad':'Bad'};
+  const VERDICT_ORDER = ['Legendary','Epic-9','NOSTALGIC','Great','Very-Good','Good','Not-Bad','Bad'];
+  function verdictFromRating(n){
+    n=Number(n); if(!Number.isFinite(n)) return null;
+    if(n>=10) return 'Legendary';
+    const f=Math.floor(Math.max(1,n));
+    if(f<=4) return 'Bad';
+    return {5:'Not-Bad',6:'Good',7:'Very-Good',8:'Great',9:'Epic-9'}[f]||null;
+  }
   const PERSP_LABEL = {'FIRST PERSON':'منظور أول','THIRD PERSON':'منظور ثالث','FIRST&THIRD':'أول وثالث','2D PLATFORMER':'منصات ثنائية الأبعاد','2.5D PLATEFORMER':'منصات 2.5D','3D TOP-DOWN':'علوي ثلاثي الأبعاد'};
   const ARABIC_LABEL = {'Ar':'مدعوم من الشركة','No':'مدعوم كامل معربين','S':'مدعوم جزئي معربين'};
   const SERIES_LABEL = {'SOLO':'بدون سلسلة (مستقلة)'};
@@ -590,7 +602,7 @@
     }).sort((a,b)=>b.total-a.total).slice(0,12);
     const topPlayed=[...seriesRows].sort((a,b)=>b.total-a.total).slice(0,8);
     const nostalgicGames=GAMES.filter(g=>String(g.verdict||'').trim().toLowerCase()==='nostalgic');
-    const epicGames=GAMES.filter(g=>String(g.verdict||'').trim().toLowerCase()==='epic');
+    const epicGames=GAMES.filter(g=>['legendary','epic-9'].includes(String(g.verdict||'').trim().toLowerCase()));
     const today=new Date(); today.setHours(0,0,0,0);
     const renderEpicCard=g=>{
       const rs=getGamePlayRecords(g.id,g.name).filter(r=>r && (r.start||r.end));
@@ -622,7 +634,7 @@
       </div>
       <div class="dash-grid epic-nostalgic-sections" style="margin-top:18px;grid-template-columns:1fr 1fr;">
         <div class="panel epic-nostalgic-panel"><h3>Nostalgic Games</h3>${nostalgicGames.length?`<div class="epic-game-grid">${nostalgicGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No nostalgic games found.</div>'}</div>
-        <div class="panel epic-nostalgic-panel"><h3>Epic Games</h3>${epicGames.length?`<div class="epic-game-grid">${epicGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No epic games found.</div>'}</div>
+        <div class="panel epic-nostalgic-panel"><h3>Epic & Legendary Games</h3>${epicGames.length?`<div class="epic-game-grid">${epicGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No epic games found.</div>'}</div>
       </div>`;
 
     extra.querySelectorAll('[data-upcoming-slot]').forEach(el=>{
@@ -1171,7 +1183,7 @@
   }
   function verdictBadgeClass(v){
     const key=String(v||'').trim().toLowerCase().replace(/\s+/g,'-');
-    return {'epic':'verdict-epic','nostalgic':'verdict-nostalgic','great':'verdict-great','very-good':'verdict-very-good','good':'verdict-good','not-bad':'verdict-not-bad','bad':'verdict-bad'}[key] || '';
+    return {'epic-9':'verdict-epic','legendary':'verdict-legendary','nostalgic':'verdict-nostalgic','great':'verdict-great','very-good':'verdict-very-good','good':'verdict-good','not-bad':'verdict-not-bad','bad':'verdict-bad'}[key] || '';
   }
 
   function latestPlayDate(gid,name){
@@ -1351,6 +1363,9 @@
       if(diff) changed.editedAt=new Date().toISOString();
     })();
     if(changed.rating!=null){ const n=Number(changed.rating); changed.rating=Number.isFinite(n)?Math.min(10,Math.max(1,Math.round(n*10)/10)):null; }
+    if(changed.rating!=null && Number(g.rating)!==changed.rating && String(g.verdict??'')===String(changed.verdict??'') && g.verdict!=='NOSTALGIC'){
+      const av=verdictFromRating(changed.rating); if(av) changed.verdict=av;
+    }
     if(changed.releaseDate) changed.year=parseInt(String(changed.releaseDate).slice(0,4))||null;
     changed.age=computeAge(changed.releaseDate);
     if(userGames.some(x=>Number(x.id)===Number(id))){
@@ -1501,10 +1516,20 @@
     saveJSON(SCORES_KEY,d);
   }
   // Writes the final numeric rating the same way the Library "Edit Rating" tool does
+  function writeGameFields(id,fields){
+    id=Number(id);
+    if(userGames.some(x=>Number(x.id)===id)){const ug=userGames.find(x=>Number(x.id)===id);Object.assign(ug,fields);saveJSON(USERGAMES_KEY,userGames);}
+    else{overrides[id]=Object.assign({},overrides[id]||{},fields);saveJSON(OVERRIDES_KEY,overrides);}
+  }
+  // A numeric rating (out of 10) also sets the Final Rating label automatically.
+  // A game marked Nostalgic by hand keeps that label.
   function applyGameRating(id,n){
     id=Number(id);
-    if(userGames.some(x=>Number(x.id)===id)){const ug=userGames.find(x=>Number(x.id)===id);ug.rating=n;saveJSON(USERGAMES_KEY,userGames);}
-    else{overrides[id]=Object.assign({},overrides[id]||{},{rating:n});saveJSON(OVERRIDES_KEY,overrides);}
+    const fields={rating:n};
+    const cur=GAMES.find(x=>Number(x.id)===id);
+    const v=verdictFromRating(n);
+    if(v && String(cur?.verdict||'')!=='NOSTALGIC') fields.verdict=v;
+    writeGameFields(id,fields);
   }
   const fmtScore=n=>String(Math.round(n*10)/10);
 
@@ -1657,7 +1682,7 @@
         const tags=[]; if(g.gameplay)tags.push('طور لعب مميز');if(g.graphic)tags.push('جرافيك مميز');if(g.world)tags.push('عالم مفتوح مميز');if(g.theme)tags.push('أجواء مميزة');if(g.story)tags.push('قصة مميزة');if(g.bugs)tags.push('بها أعطال');
         const isOpen=state.expandedId===g.id; const last=latestPlayDate(g.id,g.name); const libraryState=derivedLibraryPlayingState(g);
         return `<div class="g-row ${isOpen?'open':''}" data-id="${g.id}">
-          ${g.verdict?`<span class="g-rating ${verdictBadgeClass(g.verdict)}" title="${esc(tr(VERDICT_LABEL[g.verdict]||g.verdict))}" aria-label="${esc(tr(VERDICT_LABEL[g.verdict]||g.verdict))}"><span class="g-rating-label">${esc(VERDICT_LABEL[g.verdict]||g.verdict)}</span><span class="g-rating-stars">${'★'.repeat({'Bad':1,'Not-Bad':2,'Good':3,'Very-Good':4,'Great':5,'NOSTALGIC':6,'Epic':7}[g.verdict]||0)}</span>${ratingEmblem(g,'rating-emblem-collapsed')}</span>`:''}
+          ${g.verdict?`<span class="g-rating ${verdictBadgeClass(g.verdict)}" title="${esc(tr(VERDICT_LABEL[g.verdict]||g.verdict))}" aria-label="${esc(tr(VERDICT_LABEL[g.verdict]||g.verdict))}"><span class="g-rating-label">${esc(VERDICT_LABEL[g.verdict]||g.verdict)}</span><span class="g-rating-stars">${'★'.repeat({'Bad':1,'Not-Bad':2,'Good':3,'Very-Good':4,'Great':5,'NOSTALGIC':6,'Epic-9':7,'Legendary':8}[g.verdict]||0)}</span>${ratingEmblem(g,'rating-emblem-collapsed')}</span>`:''}
           <div class="g-row-top"><img class="g-thumb" data-cover-id="${g.id}" loading="lazy" decoding="async" src="${coverSvgDataUri(g)}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt=""><div class="g-idx">${fmt(start+i+1)}</div><div class="g-name">${gameNameLink(g.name, 'library-game-name')}${isNewLibraryGame(g)?` <img class="library-new-badge" src="assets/new-badge.png" alt="New">`:''}${g.series&&g.series!==g.name?`<span class="g-series">${esc(SERIES_LABEL[g.series]||g.series)}</span>`:''}</div><div class="g-badges">${g.genre?`<span class="badge">${esc(g.genre)}</span>`:''}${g.hdd?`<span class="badge hdd">${esc(g.hdd)}</span>`:''}${g.year?`<span class="badge year">${g.year}</span>`:''}${g.sizeGB?`<span class="badge size">${fmt(g.sizeGB,1)} GB</span>`:''}${getGamePlayCount(g.id,g.name)?`<span class="badge play-count-badge">🎮 ${fmt(getGamePlayCount(g.id,g.name))} مرة</span>`:''}${libraryState?`<span class="badge ${stateBadgeClass(libraryState)}">${STATE_LABEL[libraryState]||libraryState}</span>`:''}${g.verdict?`<span class="badge ${verdictBadgeClass(g.verdict)}">${VERDICT_LABEL[g.verdict]||g.verdict}</span>`:''}</div></div>
           <div class="g-detail">
             <div class="g-detail-cover"><img class="game-cover-real" data-cover-id="${g.id}" loading="lazy" decoding="async" src="${coverSvgDataUri(g)}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt=""><div class="cover-tools"><label class="icon-btn cover-upload-label" title="${g.cover?tr('تحديث الصورة'):tr('إضافة صورة')}">🖼️<input type="file" accept="image/*" class="cover-upload" data-id="${g.id}" hidden></label>${g.cover?`<button type="button" class="icon-btn cover-remove" data-id="${g.id}" title="${tr('حذف الصورة')}">🗑️</button>`:''}</div></div>
@@ -4023,26 +4048,12 @@ function matchSizes(list,games,minScore){
   }
 
   /* ================= GAME OF THE YEAR REPORT ================= */
-  // Years come from the release dates of the Library games, so a new year appears by itself.
-  // The "+" button opens a separate list of every game released that year; only the games
-  // you tick there (nominees) are shown in the report, where you add cards and pick the winner.
+  // Display only: one showcase card per year with the winner of that year (name, cover, a few details, rating).
+  // The winner of each year is picked in  Insights > Game Rating  (trophy icon), all rating work happens there.
   // Stored in localStorage (GOTY_KEY) and synced to the cloud:
-  //   { "2021": { nominees: { "<gameId>": { cards: ["Gameplay","Story"] } }, winner: "<gameId>"|null } }
-  const GOTY_CARDS=[
-    {id:'Gameplay',   rgb:'34,197,94',  svg:'<path d="M7 9h10a5 5 0 0 1 4.6 6.9l-1.1 2.6a2 2 0 0 1-3.5.4L15 16H9l-2 2.9a2 2 0 0 1-3.5-.4l-1.1-2.6A5 5 0 0 1 7 9Z"/><path d="M8 12v4M6 14h4"/><circle cx="16.5" cy="13" r=".8"/><circle cx="18.5" cy="15" r=".8"/>'},
-    {id:'Soundtracks',rgb:'168,85,247', svg:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'},
-    {id:'Graphic',    rgb:'236,72,153', svg:'<circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z"/>'},
-    {id:'Missions',   rgb:'249,115,22', svg:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'},
-    {id:'Story',      rgb:'59,130,246', svg:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'},
-    {id:'Performance',rgb:'250,204,21', svg:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>'},
-    {id:'Characters', rgb:'20,184,166', svg:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'}
-  ];
+  //   { "2021": { nominees: {legacy, unused}, winner: "<gameId>"|null } }
   const GOTY_TROPHY='<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>';
   const gotyIcon=(inner,size)=>`<svg class="goty-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
-  const gotyCardDef=id=>GOTY_CARDS.find(c=>c.id===id);
-  // UI state that must survive re-renders (which card tray is open)
-  const gotyUI=(window.__gotyUI=window.__gotyUI||{}); gotyUI.tray=gotyUI.tray||{};
-  const gotyByName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'});
   function gotyLoad(){const d=loadJSON(GOTY_KEY,{}); return (d&&typeof d==='object'&&!Array.isArray(d))?d:{};}
   function gotyYearOf(g){const y=String(g?.releaseDate||g?.year||'').slice(0,4); return /^\d{4}$/.test(y)?y:null;}
   function gotyGamesByYear(){
@@ -4060,157 +4071,49 @@ function matchSizes(list,games,minScore){
     data[y]={nominees:yd.nominees,winner:yd.winner};
     saveJSON(GOTY_KEY,data);
   }
-  // true when removing this nominee would throw away cards or the winner mark
-  function gotyHasWork(y,id){
-    const yd=gotyYearData(gotyLoad(),y);
-    return yd.winner===id;
-  }
-  function gotyRemoveNominee(y,id){
-    gotyMutate(y,d=>{delete d.nominees[id]; if(d.winner===id)d.winner=null;});
-    delete gotyUI.tray[y+':'+id];
-  }
-  function gotyYearParts(y,games,data){
-    const yd=gotyYearData(data,y);
-    const byId=new Map(games.map(g=>[String(g.id),g]));
-    const winnerGame=yd.winner?byId.get(yd.winner):null;
-    const list=games.filter(g=>yd.nominees[String(g.id)]).map(g=>({g,sc:gameScores(g.id)})).map(x=>Object.assign(x,{t:scoreTotals(x.sc)}))
-      .sort((p,q)=>((q.t?q.t.rating10:-1)-(p.t?p.t.rating10:-1))||gotyByName(p.g,q.g));
-    const summary=`<span class="goty-year-title">${y}</span><span class="goty-winner-label">${winnerGame?gotyIcon(GOTY_TROPHY,16)+'<span>'+esc(winnerGame.name)+'</span>':''}</span><span class="ramadan-count-circle" title="Nominees">${fmt(list.length)}</span>`;
-    let rank=0;
-    const rows=list.map(({g,sc,t})=>{
-      const id=String(g.id), isWin=yd.winner===id;
-      const rk=t?(++rank):'—';
-      const cells=SCORE_CRITERIA.map(c=>`<td><input type="number" class="goty-score" data-crit="${c}" min="0" max="5" step="0.5" inputmode="decimal" placeholder="–" aria-label="${c}" value="${sc[c]!=null?sc[c]:''}"></td>`).join('');
-      return `<tr class="goty-trow${isWin?' is-winner':''}" data-gid="${esc(id)}">
-        <td class="goty-rank">${rk}</td>
-        <td class="goty-gname">${gameNameLink(g.name,'goty-link')}</td>
-        ${cells}
-        <td class="goty-total"${t?` title="${fmtScore(t.sum)} / ${t.count*5}"`:''}>${t?`<b>${fmtScore(t.rating10)}</b><small> /10</small>`:'—'}</td>
-        <td><label class="goty-trophy${isWin?' on':''}" title="Mark as Game of the Year"><input type="checkbox" class="goty-winner"${isWin?' checked':''}>${gotyIcon(GOTY_TROPHY,16)}</label></td>
-        <td><button type="button" class="goty-remove" title="Remove from nominees" aria-label="Remove from nominees">×</button></td>
-      </tr>`;
-    }).join('');
-    const table=`<div class="dt-table-wrap report-table-wrap goty-score-wrap"><table class="dt-table report-table goty-table">
-      <thead><tr><th>#</th><th>Game</th>${SCORE_CRITERIA.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>${gotyIcon(GOTY_TROPHY,15)}</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`;
-    const body=`<div class="goty-toolbar">
-        <button type="button" class="goty-plus" title="Choose from the games released in ${y}"><b>+</b><span>Add game</span></button>
-        <span class="goty-hint">${list.length?fmt(list.length)+' nominee'+(list.length>1?'s':'')+' · each aspect out of 5 · total = final rating (1-10) in the Library':'No nominees yet'}</span>
+  function gotyShowcaseCard(y,g){
+    const ar=lang!=='en';
+    const sc=gameScores(g.id), tot=scoreTotals(sc);
+    const n=numericGameRating(g)!=null?numericGameRating(g):(tot?tot.rating10:null);
+    const v=g.verdict||verdictFromRating(n)||'';
+    const vLabel=v?tr(VERDICT_LABEL[v]||v):'';
+    const facts=[
+      [ar?'تاريخ الإصدار':'Released', g.releaseDate],
+      [ar?'النوع':'Genre', g.genre],
+      [ar?'الشركة المطوّرة':'Developer', g.developer],
+      [ar?'السلسلة':'Series', g.series&&String(g.series).toUpperCase()!=='SOLO'?g.series:null]
+    ].filter(x=>x[1]).map(x=>`<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('');
+    const chips=SCORE_CRITERIA.filter(c=>sc[c]!=null).map(c=>`<span class="goty-sc-chip"><b>${esc(fmtScore(sc[c]))}</b><i>${esc(c)}</i></span>`).join('');
+    return `<article class="goty-showcase-card">
+      <div class="goty-sc-year">${gotyIcon(GOTY_TROPHY,20)}<span class="goty-sc-y">${esc(y)}</span><em>${ar?'لعبة السنة':'Game of the Year'}</em></div>
+      <div class="goty-sc-main">
+        <img class="goty-sc-img" data-cover-id="${esc(g.id)}" loading="lazy" decoding="async" src="${esc(gameImage(g))}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt="">
+        <div class="goty-sc-info">
+          <h3 class="goty-sc-name">${gameNameLink(g.name,'goty-link')}</h3>
+          <dl class="goty-sc-facts">${facts}</dl>
+          <div class="goty-sc-rating">
+            ${n!=null?`<span class="goty-sc-score"><b>${esc(fmtScore(n))}</b><small>/10</small></span>`:''}
+            ${vLabel?`<span class="badge goty-sc-verdict ${verdictBadgeClass(v)}">${esc(vLabel)}</span>`:''}
+          </div>
+          ${chips?`<div class="goty-sc-scores">${chips}</div>`:''}
+        </div>
       </div>
-      ${list.length?table:`<div class="goty-empty">Press <b>+ Add game</b> to choose the nominees from the games released in ${y}.</div>`}`;
-    return {summary,body};
-  }
-  function gotyRefreshYear(el,y){
-    const det=el.querySelector(`.goty-year[data-year="${y}"]`); if(!det)return;
-    const p=gotyYearParts(y,gotyGamesByYear().get(y)||[],gotyLoad());
-    det.querySelector('summary').innerHTML=p.summary;
-    det.querySelector('.goty-body').innerHTML=p.body;
-  }
-  // ----- separate picker window: every game released in the year, tick the nominees -----
-  function gotyClosePicker(){
-    const m=document.getElementById('goty-modal'); if(m)m.remove();
-    document.body.classList.remove('goty-modal-open');
-    if(gotyUI.escHandler){document.removeEventListener('keydown',gotyUI.escHandler,true); gotyUI.escHandler=null;}
-  }
-  function gotyOpenPicker(el,y){
-    gotyClosePicker();
-    const games=(gotyGamesByYear().get(y)||[]).slice().sort(gotyByName);
-    const yd0=gotyYearData(gotyLoad(),y);
-    const rowHtml=g=>{const on=!!yd0.nominees[String(g.id)]; return `<label class="goty-pick-row${on?' on':''}" data-gid="${esc(g.id)}" data-name="${esc(String(g.name||'').toLowerCase())}"><input type="checkbox" class="goty-pick-cb"${on?' checked':''}><span class="goty-pick-name">${esc(g.name)}</span><span class="goty-pick-date">${esc(String(g.releaseDate||g.year||'').slice(0,10))}</span></label>`;};
-    const modal=document.createElement('div'); modal.className='goty-modal'; modal.id='goty-modal';
-    modal.innerHTML=`<div class="goty-modal-dialog" role="dialog" aria-modal="true" aria-label="Games released in ${y}">
-      <div class="goty-modal-head"><div><div class="goty-modal-title">Games released in ${y}</div><div class="goty-modal-sub"><b class="goty-modal-count"></b> · ${fmt(games.length)} games</div></div><button type="button" class="goty-modal-x" aria-label="Close">×</button></div>
-      <input type="search" class="goty-modal-search" placeholder="Search games…" autocomplete="off">
-      <div class="goty-modal-list">${games.map(rowHtml).join('')||`<div class="goty-empty">No games released in ${y}.</div>`}</div>
-      <div class="goty-modal-foot"><button type="button" class="goty-modal-done">Done</button></div>
-    </div>`;
-    document.body.appendChild(modal);
-    document.body.classList.add('goty-modal-open');
-    const countEl=modal.querySelector('.goty-modal-count');
-    const updateCount=()=>{const n=modal.querySelectorAll('.goty-pick-cb:checked').length; countEl.textContent=n+' selected';};
-    updateCount();
-    modal.addEventListener('click',e=>{
-      if(e.target===modal || e.target.closest('.goty-modal-x') || e.target.closest('.goty-modal-done')) gotyClosePicker();
-    });
-    modal.addEventListener('change',e=>{
-      const cb=e.target; if(!cb.classList||!cb.classList.contains('goty-pick-cb')) return;
-      const row=cb.closest('.goty-pick-row'), id=row.dataset.gid;
-      if(cb.checked){
-        gotyMutate(y,yd=>{if(!yd.nominees[id])yd.nominees[id]={cards:[]};});
-      }else{
-        if(gotyHasWork(y,id) && !confirm('Remove this game from the nominees? Its Game of the Year mark will be cleared (its scores are kept).')){cb.checked=true; return;}
-        gotyRemoveNominee(y,id);
-      }
-      row.classList.toggle('on',cb.checked);
-      updateCount();
-      gotyRefreshYear(document.getElementById('dynamic-report')||el,y);
-    });
-    modal.querySelector('.goty-modal-search').addEventListener('input',e=>{
-      const q=e.target.value.trim().toLowerCase();
-      modal.querySelectorAll('.goty-pick-row').forEach(r=>{r.hidden=!!q && !r.dataset.name.includes(q);});
-    });
-    gotyUI.escHandler=e=>{if(e.key==='Escape'){e.stopPropagation(); gotyClosePicker();}};
-    document.addEventListener('keydown',gotyUI.escHandler,true);
-    setTimeout(()=>{try{modal.querySelector('.goty-modal-search').focus({preventScroll:true});}catch(_){}} ,30);
-  }
-  function gotyBind(el){
-    if(el.__gotyBound) return; el.__gotyBound=true;
-    const ctx=t=>{const row=t.closest('.goty-row, .goty-trow'), det=t.closest('.goty-year'); return {row,y:det?det.dataset.year:null,id:row?row.dataset.gid:null};};
-    el.addEventListener('click',e=>{
-      const t=e.target; if(!t.closest||!t.closest('.goty-year')) return;
-      const {row,y,id}=ctx(t);
-      if(t.closest('.goty-plus')){gotyOpenPicker(el,y); return;}
-      if(!row) return;
-      if(t.closest('.goty-addcard')){const k=y+':'+id; gotyUI.tray[k]=!gotyUI.tray[k]; gotyRefreshYear(el,y); return;}
-      const tile=t.closest('.goty-tile');
-      if(tile){
-        const card=tile.dataset.card;
-        gotyMutate(y,yd=>{const n=yd.nominees[id]; if(!n)return; const cs=Array.isArray(n.cards)?n.cards:[]; n.cards=cs.includes(card)?cs.filter(c=>c!==card):cs.concat(card);});
-        gotyRefreshYear(el,y); return;
-      }
-      const cx=t.closest('.goty-chip-x');
-      if(cx){
-        gotyMutate(y,yd=>{const n=yd.nominees[id]; if(n&&Array.isArray(n.cards))n.cards=n.cards.filter(c=>c!==cx.dataset.card);});
-        gotyRefreshYear(el,y); return;
-      }
-      if(t.closest('.goty-remove')){
-        if(gotyHasWork(y,id) && !confirm('Remove this game from the nominees? Its Game of the Year mark will be cleared (its scores are kept).')) return;
-        gotyRemoveNominee(y,id); gotyRefreshYear(el,y); return;
-      }
-    });
-    el.addEventListener('change',e=>{
-      const t=e.target; if(!t.classList) return;
-      if(t.classList.contains('goty-score')){
-        const tr=t.closest('.goty-trow'); if(!tr) return;
-        const id=tr.dataset.gid, c=t.dataset.crit, raw=t.value.trim();
-        const sc=Object.assign({},gameScores(id));
-        const v=raw===''?NaN:Number(raw);
-        if(Number.isFinite(v)) sc[c]=scoreRound(Math.min(5,Math.max(0,v))); else delete sc[c];
-        t.value=sc[c]!=null?sc[c]:'';
-        scoresSave(id,sc);
-        const tot=scoreTotals(sc);
-        if(tot){ applyGameRating(id,tot.rating10); rebuildGamesArray(); }
-        const tc=tr.querySelector('.goty-total');
-        if(tc){ tc.innerHTML=tot?`<b>${fmtScore(tot.rating10)}</b><small> /10</small>`:'—'; tc.title=tot?fmtScore(tot.sum)+' / '+(tot.count*5):''; }
-        try{ if(typeof renderResults==='function') renderResults(); }catch(_){}
-        return;
-      }
-      if(!t.classList.contains('goty-winner')) return;
-      const {row,y,id}=ctx(t); if(!row) return;
-      gotyMutate(y,yd=>{ if(t.checked) yd.winner=id; else if(yd.winner===id) yd.winner=null; });
-      gotyRefreshYear(el,y);
-    });
+    </article>`;
   }
   function renderGameOfTheYear(el){
     const data=gotyLoad(), byYear=gotyGamesByYear();
-    const years=[...byYear.keys()].sort((a,b)=>Number(a)-Number(b));
-    if(!years.length){ el.innerHTML='<div class="report-empty">لا توجد ألعاب.</div>'; return; }
-    const open=new Set([...el.querySelectorAll('.goty-year[open]')].map(d=>d.dataset.year));
-    el.innerHTML=years.map(y=>{
-      const p=gotyYearParts(y,byYear.get(y),data);
-      return `<details class="panel goty-year" data-year="${y}"${open.has(y)?' open':''}><summary>${p.summary}</summary><div class="goty-body">${p.body}</div></details>`;
-    }).join('');
-    gotyBind(el);
+    const winners=[];
+    [...byYear.keys()].sort((a,b)=>Number(b)-Number(a)).forEach(y=>{
+      const yd=gotyYearData(data,y); if(!yd.winner) return;
+      const g=(byYear.get(y)||[]).find(x=>String(x.id)===yd.winner); if(g) winners.push({y,g});
+    });
+    if(!winners.length){
+      el.innerHTML=`<div class="report-empty">${lang!=='en'?'لم يتم اختيار لعبة السنة بعد. اختارها من Insights ← Game Rating (أيقونة الكأس).':'No Game of the Year picked yet. Pick one in Insights \u2192 Game Rating (trophy icon).'}</div>`;
+      return;
+    }
+    el.innerHTML=`<div class="goty-showcase-grid">${winners.map(w=>gotyShowcaseCard(w.y,w.g)).join('')}</div>`;
+    try{ setTimeout(()=>scheduleOnlineCovers(winners.map(w=>w.g)),0); }catch(e){}
+    el.querySelectorAll('.goty-link[data-game-name]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openLibraryGameFromReport(link.dataset.gameName);}));
   }
 
   function renderReport(){
@@ -4921,6 +4824,47 @@ fit();setTimeout(function(){window.focus();window.print();},450);
       }
     });
   }
+
+  /* ===== Game Rating bridge (used by Insights > Game Rating) =====
+     Insights has no access to this file's private state, so every write goes through here:
+     scores -> Total (out of 10) -> rating + Final Rating label -> Library/Reports refresh. */
+  let __ratingRefreshT=null;
+  function ratingRefreshSoon(){
+    clearTimeout(__ratingRefreshT);
+    __ratingRefreshT=setTimeout(()=>{ try{ rebuildNormalizedMaps(); renderHeroStats(); renderDashboard(); renderFilters(); renderResults(); }catch(e){} },350);
+  }
+  window.GameVaultRating={
+    criteria:SCORE_CRITERIA.slice(),
+    totals:sc=>scoreTotals(sc),
+    verdictFromRating,
+    setScore(id,crit,val){
+      id=Number(id); if(!SCORE_CRITERIA.includes(crit)) return null;
+      const sc=Object.assign({},gameScores(id));
+      const raw=(val===''||val==null)?null:Number(val);
+      if(raw==null||!Number.isFinite(raw)) delete sc[crit]; else sc[crit]=scoreRound(Math.min(5,Math.max(0,raw)));
+      scoresSave(id,sc);
+      const t=scoreTotals(sc);
+      if(t) applyGameRating(id,t.rating10); else writeGameFields(id,{rating:null});
+      rebuildGamesArray(); ratingRefreshSoon();
+      const g=GAMES.find(x=>Number(x.id)===id)||{};
+      return {value:sc[crit]!=null?sc[crit]:null,total:t?t.rating10:null,verdict:g.verdict||null};
+    },
+    setNostalgic(id,on){
+      id=Number(id);
+      const g=GAMES.find(x=>Number(x.id)===id)||{};
+      writeGameFields(id,{verdict:on?'NOSTALGIC':(verdictFromRating(g.rating)||null)});
+      rebuildGamesArray(); ratingRefreshSoon();
+      const g2=GAMES.find(x=>Number(x.id)===id)||{};
+      return {verdict:g2.verdict||null};
+    },
+    setWinner(y,id){
+      y=String(y);
+      const cur=gotyYearData(gotyLoad(),y).winner;
+      const next=(id==null||String(id)===cur)?null:String(id);
+      gotyMutate(y,yd=>{yd.winner=next;});
+      return next;
+    }
+  };
 
   renderDashboard();
   renderDrives();
