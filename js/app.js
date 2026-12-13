@@ -4307,10 +4307,15 @@ if(type==='overview'){
       // Years are generated automatically from 2003 up to the newest year found
       // in the data (or the current year), so a new year appears by itself.
       const ysState=(window.__yearSummaryState=window.__yearSummaryState||{year:'all',sort:'date',dir:'asc'});
-      const recYears=records.map(r=>Number(yearOf(r))).filter(Number.isFinite);
+      // Only plays that were actually FINISHED count here: the record itself must have a real
+      // End Date (not empty, not "Postponed"), and it is placed in the year it was finished.
+      // A replay that is still "Playing Now" (start date only) never appears in this report.
+      const ysFinished=records.filter(r=>r.start && /^\d{4}-\d{2}-\d{2}/.test(String(r.end||'').trim()));
+      const ysYearOf=r=>String(r.end).slice(0,4);
+      const recYears=ysFinished.map(r=>Number(ysYearOf(r))).filter(Number.isFinite);
       const firstY=Math.min(2003,...recYears), lastY=Math.max(2026,new Date().getFullYear(),...recYears);
       const map={}; for(let y=firstY;y<=lastY;y++)map[y]={year:String(y),newCount:0,oldCount:0,total:0};
-      records.forEach(r=>{const y=yearOf(r); if(map[y]){if(isNewPlay(r))map[y].newCount++;else map[y].oldCount++;map[y].total++;}});
+      ysFinished.forEach(r=>{const y=ysYearOf(r); if(map[y]){if(isNewPlay(r))map[y].newCount++;else map[y].oldCount++;map[y].total++;}});
       if(ysState.year!=='all' && !map[ysState.year]) ysState.year='all';
       const openYears=new Set([...el.querySelectorAll('.ys-year[open]')].map(d=>d.dataset.year));
       const pctOf=(n,t)=>t?((n/t)*100):0;
@@ -4320,8 +4325,8 @@ if(type==='overview'){
       const sortHtml=`<div class="ys-sortbar"><span class="ys-sort-title">Sort games</span><button type="button" class="ys-sort-btn" data-sort="date"></button><button type="button" class="ys-sort-btn" data-sort="name"></button></div>`;
       const panelsHtml=shownYears.map(x=>{
         const byGame=new Map();
-        records.filter(r=>yearOf(r)===x.year).forEach(r=>{
-          const k=gameKey(r), d=String(r.end||r.start||'9999-12-31').slice(0,10), cur=byGame.get(k);
+        ysFinished.filter(r=>ysYearOf(r)===x.year).forEach(r=>{
+          const k=gameKey(r), d=String(r.end).slice(0,10), cur=byGame.get(k);
           if(!cur) byGame.set(k,{name:String(r.name||'Unnamed Game'),date:d});
           else if(d<cur.date) cur.date=d;
         });
