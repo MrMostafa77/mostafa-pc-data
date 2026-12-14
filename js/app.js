@@ -4863,6 +4863,50 @@ fit();setTimeout(function(){window.focus();window.print();},450);
       const next=(id==null||String(id)===cur)?null:String(id);
       gotyMutate(y,yd=>{yd.winner=next;});
       return next;
+    },
+    // Sets the winner of a year explicitly (id or null to clear)
+    setWinnerExact(y,id){
+      y=String(y); const next=(id==null||id==='')?null:String(id);
+      gotyMutate(y,yd=>{yd.winner=next;});
+      return next;
+    },
+    // One save for many games (Insights > Game Rating "Save").
+    // items: [{id, scores?:{Gameplay:4.5, Story:null...}, nostalgic?:true|false}]
+    // Writes scores once, rating + Final Rating label once per game, rebuilds/refreshes once.
+    saveMany(items){
+      const out={};
+      const all=scoresLoad();
+      let userDirty=false, ovDirty=false;
+      (items||[]).forEach(it=>{
+        const id=Number(it.id); if(!Number.isFinite(id)) return;
+        const cur=GAMES.find(x=>Number(x.id)===id)||{};
+        const fields={};
+        let t=null;
+        if(it.scores){
+          const sc=Object.assign({},all[String(id)]||{});
+          Object.keys(it.scores).forEach(c=>{
+            if(!SCORE_CRITERIA.includes(c)) return;
+            const raw=it.scores[c], num=(raw===''||raw==null)?null:Number(raw);
+            if(num==null||!Number.isFinite(num)) delete sc[c]; else sc[c]=scoreRound(Math.min(5,Math.max(0,num)));
+          });
+          if(Object.keys(sc).length) all[String(id)]=sc; else delete all[String(id)];
+          t=scoreTotals(sc);
+          fields.rating=t?t.rating10:null;
+        }
+        const rating=('rating' in fields)?fields.rating:cur.rating;
+        if(it.nostalgic===true) fields.verdict='NOSTALGIC';
+        else if(it.nostalgic===false) fields.verdict=verdictFromRating(rating)||null;
+        else if(t && String(cur.verdict||'')!=='NOSTALGIC'){ const v=verdictFromRating(t.rating10); if(v) fields.verdict=v; }
+        if(!Object.keys(fields).length) return;
+        if(userGames.some(x=>Number(x.id)===id)){ Object.assign(userGames.find(x=>Number(x.id)===id),fields); userDirty=true; }
+        else{ overrides[id]=Object.assign({},overrides[id]||{},fields); ovDirty=true; }
+        out[id]={total:('rating' in fields)?fields.rating:(cur.rating!=null?cur.rating:null),verdict:fields.verdict!==undefined?fields.verdict:(cur.verdict||null)};
+      });
+      saveJSON(SCORES_KEY,all);
+      if(userDirty) saveJSON(USERGAMES_KEY,userGames);
+      if(ovDirty) saveJSON(OVERRIDES_KEY,overrides);
+      rebuildGamesArray(); ratingRefreshSoon();
+      return out;
     }
   };
 

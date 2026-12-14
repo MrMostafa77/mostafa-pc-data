@@ -57,14 +57,22 @@
     allGames: ['games in this year', 'ألعاب في هذه السنة'],
     checkHint: ['Check each game you played. You can collapse or expand any year.', 'ضع علامة أمام كل لعبة لعبتها. يمكنك طي أو فتح أي سنة.'],
     gameRating: ['Game Rating', 'تقييم الألعاب'],
-    ratingSub: ['Every game you played, grouped by release year. Score each aspect out of 5; the Total (out of 10) sets the rating label and updates the Library and Reports. Press the trophy to pick the Game of the Year.', 'كل الألعاب التي لعبتها مقسمة حسب سنة الإصدار. قيّم كل جانب من 5، والمجموع (من 10) يحدد التصنيف ويتحدث في المكتبة والتقارير. اضغط الكأس لاختيار لعبة السنة.'],
+    ratingSub: ['Every game you played, grouped by release year. Press Edit, score each aspect out of 5, then Save: the Total (out of 10) sets the rating label in the Library and Reports. Pick the Game of the Year with the trophy.', 'كل الألعاب التي لعبتها مقسمة حسب سنة الإصدار. اضغط تعديل وقيّم كل جانب من 5 ثم احفظ: المجموع (من 10) يحدد التصنيف في المكتبة والتقارير. اختر لعبة السنة بالكأس.'],
     ratingNoApi: ['Rating tools are not ready yet. Reload the page.', 'أدوات التقييم غير جاهزة بعد. أعد تحميل الصفحة.'],
     ratingNone: ['No played games found.', 'لا توجد ألعاب تم لعبها.'],
-    colRelease: ['Released', 'الإصدار'], colTotal: ['Total', 'المجموع'], colRating: ['Rating', 'التصنيف'],
-    colNostalgic: ['Nostalgic', 'حنين'], colGoty: ['GOTY', 'لعبة السنة'],
-    rated: ['rated', 'مقيّمة'], pickGoty: ['Pick as Game of the Year', 'اختيار لعبة السنة'],
-    nostalgicTip: ['Nostalgic (manual label instead of the number)', 'حنين للماضي (تصنيف يدوي بدل الرقم)'],
-    scale: ['1-4 Bad · 5 Not Bad · 6 Good · 7 Very Good · 8 Great · 9 Epic · 10 Legendary', '1-4 سيئة · 5 مقبولة · 6 جيدة · 7 جيدة جدًا · 8 رائعة · 9 ملحمية · 10 أسطورية']
+    nothingMatch: ['No games match your search.', 'لا توجد ألعاب مطابقة للبحث.'],
+    colNostalgic: ['Nostalgic', 'حنين'], colGoty: ['Game of the Year', 'لعبة السنة'],
+    pickGoty: ['Pick as Game of the Year', 'اختيار لعبة السنة'],
+    rated: ['rated', 'مقيّمة'], games: ['games', 'لعبة'],
+    search: ['Search a game…', 'ابحث عن لعبة…'],
+    sortBy: ['Sort', 'ترتيب'], sDate: ['Release date', 'تاريخ الإصدار'], sName: ['Name', 'الاسم'], sRating: ['Rating', 'التقييم'],
+    includeNC: ['Include Not Completed games', 'تضمين الألعاب غير المكتملة'],
+    notCompleted: ['Not completed', 'غير مكتملة'],
+    expandAll: ['Expand all', 'فتح الكل'], collapseAll: ['Collapse all', 'طي الكل'],
+    edit: ['Edit', 'تعديل'], save: ['Save', 'حفظ'], cancel: ['Cancel', 'إلغاء'],
+    editing: ['Editing…', 'وضع التعديل…'], unsaved: ['{n} unsaved change(s)', '{n} تغيير غير محفوظ'],
+    saved: ['Saved ✓ ({n})', 'تم الحفظ ✓ ({n})'], nothingToSave: ['Nothing changed.', 'لا يوجد تغيير.'],
+    confirmCancel: ['Discard all unsaved changes?', 'تجاهل كل التغييرات غير المحفوظة؟']
   };
   var V_NAMES = {
     'Legendary': ['Legendary', 'أسطورية'], 'Epic-9': ['Epic', 'ملحمية'], 'NOSTALGIC': ['Nostalgic', 'حنين للماضي'],
@@ -74,10 +82,9 @@
   var V_CLASS = { 'Legendary': 'legendary', 'Epic-9': 'epic', 'NOSTALGIC': 'nostalgic', 'Great': 'great', 'Very-Good': 'very-good', 'Good': 'good', 'Not-Bad': 'not-bad', 'Bad': 'bad' };
   var TROPHY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
   function vBadge(v) {
-    if (!v || !V_NAMES[v]) return '<span class="gvi-v-none">—</span>';
+    if (!v || !V_NAMES[v]) return '<span class="gvi-v gvi-v-none">—</span>';
     return '<span class="gvi-v gvi-v-' + V_CLASS[v] + '">' + esc(V_NAMES[v][L() === 'ar' ? 1 : 0]) + '</span>';
   }
-  function totalHtml(n) { return n == null ? '—' : '<b>' + esc(dig(Math.round(n * 10) / 10)) + '</b><small>/10</small>'; }
   function t(k) { var v = T[k]; return v ? v[L() === 'ar' ? 1 : 0] : k; }
 
   function build() {
@@ -119,7 +126,6 @@
   var D = { games: [], recs: [] }, root = null, navBtn = null;
   var input = null, sugg = null, out = null, current = [], active = -1;
   var topDir = 'desc', topLimit = 25, reportTab = 'top';
-  var ratingFirstDraw = true;
 
   function labelNav() {
     if (!navBtn) return;
@@ -317,127 +323,313 @@
     if (selected) selected.textContent = t('selected') + ': ' + dig(totalSelected);
   }
 
-  /* ===================== GAME RATING TAB ===================== */
+  /* ===================== GAME RATING TAB =====================
+     Cards per played game, grouped by release year. Read-only until "Edit" is pressed;
+     changes are kept as a draft and written (with the Library label + Reports card) on "Save". */
+  var RUI_KEY = 'gameVault_ratingUi_v1';
+  var rui = (function () { var d = lj(RUI_KEY, {}); return { sort: ({ date: 1, name: 1, rating: 1 })[d.sort] ? d.sort : 'date', dir: d.dir === 'asc' ? 'asc' : 'desc', nc: !!d.nc, q: '' }; })();
+  var rEdit = false, rDraft = {}, rNos = {}, rWin = {}, rMsgT = null, rFirst = true;
+  var rYears = {}, rSaved = {}, rGoty = {};
+  function ruiSave() { try { LS.setItem(RUI_KEY, JSON.stringify({ sort: rui.sort, dir: rui.dir, nc: rui.nc })); } catch (e) {} }
   function ratingApi() { return window.GameVaultRating || null; }
   function releaseYear(g) {
     var y = Number(g.year);
     if (!y && g.releaseDate) y = Number(String(g.releaseDate).slice(0, 4));
     return (y && y >= 1900 && y <= 2100) ? y : null;
   }
-  // Only games that were played at least once (a Game Dates record, or a start date on the game itself).
+  function gameRows(g) {
+    var key = norm(g.name);
+    return D.recs.filter(function (r) {
+      return r && ((r.gameId != null && Number(r.gameId) === Number(g.id)) || (key && norm(r.name) === key));
+    });
+  }
+  // Same rule as the Library: the LATEST play decides (a postponed latest play = Not Completed).
+  function isNotCompleted(g, rows) {
+    if (!rows.length) return String(g.playingState || '') === 'Not-Completed';
+    var latest = null, lk = '';
+    rows.forEach(function (r) {
+      var k = (validDate(r.end) || validDate(r.start) || '') + '';
+      if (!latest || k >= lk) { latest = r; lk = k; }
+    });
+    return String(latest.end || '').toLowerCase() === 'postponed';
+  }
+  // Games played at least once (a Game Dates record, or a start date), grouped by release year.
   function playedGroups() {
     D = build();
     var map = {}, seen = {};
     D.games.forEach(function (g) {
       var y = releaseYear(g); if (!y) return;
-      if (!(stats(g, D).count > 0 || validDate(g.startDate))) return;
+      var rows = gameRows(g);
+      if (!(rows.length > 0 || validDate(g.startDate))) return;
       var key = String(g.id) + '|' + norm(g.name); if (seen[key]) return; seen[key] = 1;
+      g._nc = isNotCompleted(g, rows);
       (map[y] = map[y] || []).push(g);
-    });
-    Object.keys(map).forEach(function (y) {
-      map[y].sort(function (a, b) {
-        var da = String(a.releaseDate || ''), db = String(b.releaseDate || '');
-        return da.localeCompare(db) || String(a.name || '').localeCompare(String(b.name || ''));
-      });
     });
     return map;
   }
-  function ratingRow(g, i, y, api, scores, winnerId) {
-    var sc = scores[String(g.id)] || {};
-    var tot = api.totals(sc);
-    var v = g.verdict === 'Epic' ? '' : (g.verdict || '');
-    var cells = api.criteria.map(function (c) {
-      return '<td><input class="gvi-rate-in" type="number" min="0" max="5" step="0.5" inputmode="decimal" placeholder="–" data-act="rate" data-crit="' + esc(c) + '" aria-label="' + esc(c) + '" value="' + (sc[c] != null ? esc(sc[c]) : '') + '"></td>';
-    }).join('');
-    var isWin = String(winnerId || '') === String(g.id);
-    return '<tr class="gvi-rate-row' + (tot ? ' rated' : '') + (isWin ? ' is-winner' : '') + '" data-id="' + esc(g.id) + '" data-year="' + y + '">' +
-      '<td class="gvi-rate-n">' + dig(i + 1) + '</td>' +
-      '<td class="gvi-rate-name">' + esc(g.name) + '</td>' +
-      '<td class="gvi-rate-rel">' + esc(g.releaseDate || '') + '</td>' +
-      cells +
-      '<td class="gvi-rate-total">' + totalHtml(tot ? tot.rating10 : null) + '</td>' +
-      '<td class="gvi-rate-verdict">' + vBadge(v) + '</td>' +
-      '<td class="gvi-rate-nos"><input type="checkbox" data-act="nostalgic" title="' + esc(t('nostalgicTip')) + '"' + (v === 'NOSTALGIC' ? ' checked' : '') + '></td>' +
-      '<td class="gvi-rate-win"><button type="button" class="gvi-trophy' + (isWin ? ' on' : '') + '" data-act="winner" title="' + esc(t('pickGoty')) + '" aria-label="' + esc(t('pickGoty')) + '">' + TROPHY + '</button></td>' +
-      '</tr>';
+  function cleanVerdict(v) { return v === 'Epic' ? '' : (v || ''); }
+  function effScores(id) {
+    var sc = Object.assign({}, rSaved[String(id)] || {}), d = rDraft[String(id)];
+    if (d) Object.keys(d).forEach(function (c) { if (d[c] == null) delete sc[c]; else sc[c] = d[c]; });
+    return sc;
   }
+  function effState(g) {
+    var api = ratingApi(), id = String(g.id), sc = effScores(id), tot = api.totals(sc);
+    var stored = cleanVerdict(g.verdict);
+    var nos = (id in rNos) ? rNos[id] : stored === 'NOSTALGIC';
+    var v = stored;
+    if (nos) v = 'NOSTALGIC';
+    else if (rDraft[id] && tot) v = api.verdictFromRating(tot.rating10) || '';
+    else if (id in rNos) v = api.verdictFromRating(tot ? tot.rating10 : g.rating) || '';
+    var n = tot ? tot.rating10 : (g.rating != null && !isNaN(Number(g.rating)) ? Number(g.rating) : null);
+    return { sc: sc, tot: tot, total: n, verdict: v, nos: nos };
+  }
+  function effWinner(y) {
+    if (String(y) in rWin) return rWin[String(y)] == null ? '' : String(rWin[String(y)]);
+    var w = rGoty[y] && rGoty[y].winner != null ? String(rGoty[y].winner) : '';
+    return w;
+  }
+  function dirtyCount() {
+    var ids = {}; Object.keys(rDraft).forEach(function (k) { ids[k] = 1; }); Object.keys(rNos).forEach(function (k) { ids[k] = 1; });
+    return Object.keys(ids).length + Object.keys(rWin).length;
+  }
+  function coverHtml(g) {
+    var src = g.image || g.imageUrl || g.cover || '';
+    var ini = esc(String(g.name || '?').charAt(0).toUpperCase());
+    return '<span class="gvr-cover"><span class="gvr-ini">' + ini + '</span>' +
+      (src ? '<img loading="lazy" decoding="async" src="' + esc(src) + '" alt="" onerror="this.remove()">' : '') + '</span>';
+  }
+  function fmtN(n) { return dig(Math.round(n * 10) / 10); }
+  function totalCell(n) { return n == null ? '<span class="gvr-total-n none">—</span>' : '<span class="gvr-total-n">' + esc(fmtN(n)) + '</span><span class="gvr-total-of">/10</span>'; }
+
+  function cardHtml(g, y, api) {
+    var st = effState(g), id = String(g.id), isWin = effWinner(y) === id;
+    var crits = api.criteria.map(function (c) {
+      var v = st.sc[c];
+      return '<label class="gvr-crit' + (v != null ? ' has' : '') + '"><span class="gvr-crit-l">' + esc(c) + '</span>' +
+        (rEdit
+          ? '<input class="gvr-in" type="number" min="0" max="5" step="0.5" inputmode="decimal" placeholder="–" data-crit="' + esc(c) + '" value="' + (v != null ? esc(v) : '') + '">'
+          : '<b class="gvr-crit-v">' + (v != null ? esc(dig(v)) : '–') + '</b>') + '</label>';
+    }).join('');
+    return '<article class="gvr-card ' + (V_CLASS[st.verdict] ? 'v-' + V_CLASS[st.verdict] : '') + (st.total != null ? ' rated' : '') + (isWin ? ' is-winner' : '') + '" data-id="' + esc(id) + '" data-year="' + y + '">' +
+      '<div class="gvr-top">' + coverHtml(g) +
+        '<div class="gvr-title"><div class="gvr-name" title="' + esc(g.name) + '">' + esc(g.name) + '</div>' +
+          '<div class="gvr-meta"><span>' + esc(g.releaseDate || '') + '</span>' + (g._nc ? '<span class="gvr-tag">' + esc(t('notCompleted')) + '</span>' : '') + '</div></div>' +
+        '<div class="gvr-score"><div class="gvr-total">' + totalCell(st.total) + '</div><div class="gvr-verdict">' + vBadge(st.verdict) + '</div></div>' +
+      '</div>' +
+      '<div class="gvr-crits">' + crits + '</div>' +
+      '<div class="gvr-foot">' +
+        '<label class="gvr-nos' + (rEdit ? '' : ' off') + '"><input type="checkbox" data-ract="nos"' + (st.nos ? ' checked' : '') + (rEdit ? '' : ' disabled') + '><span>' + esc(t('colNostalgic')) + '</span></label>' +
+        '<button type="button" class="gvr-goty' + (isWin ? ' on' : '') + '" data-ract="winner"' + (rEdit ? '' : ' disabled') + ' title="' + esc(t('pickGoty')) + '">' + TROPHY + '<span>' + esc(t('colGoty')) + '</span></button>' +
+      '</div></article>';
+  }
+
+  function sortGames(list) {
+    var api = ratingApi(), m = rui.dir === 'asc' ? 1 : -1;
+    return list.slice().sort(function (a, b) {
+      if (rui.sort === 'name') return m * String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+      if (rui.sort === 'rating') {
+        var ra = effState(a).total, rb = effState(b).total;
+        if (ra == null && rb == null) return String(a.name || '').localeCompare(String(b.name || ''));
+        if (ra == null) return 1; if (rb == null) return -1;
+        return (ra - rb) * m || String(a.name || '').localeCompare(String(b.name || ''));
+      }
+      return m * (String(a.releaseDate || '').localeCompare(String(b.releaseDate || '')) || String(a.name || '').localeCompare(String(b.name || '')));
+    });
+  }
+
+  function renderRatingList() {
+    var host = root && root.querySelector('#gvr-list'); if (!host) return;
+    var api = ratingApi();
+    var scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var open = {};
+    host.querySelectorAll('.gvr-year[open]').forEach(function (d) { open[d.getAttribute('data-year')] = 1; });
+    var hadYears = host.querySelectorAll('.gvr-year').length > 0;
+    var map = playedGroups();
+    rSaved = lj('gameVault_scores_v1', {}); rGoty = lj('gameVault_goty_v1', {});
+    var q = norm(rui.q), years = Object.keys(map).map(Number);
+    years.sort(function (a, b) { return rui.sort === 'date' && rui.dir === 'asc' ? a - b : b - a; });
+    var shown = 0, rated = 0, ncCount = 0, html = '', first = true;
+    years.forEach(function (y) {
+      var all = map[y].filter(function (g) { return rui.nc || !g._nc; });
+      all.forEach(function (g) { if (g._nc) ncCount++; });
+      var list = q ? all.filter(function (g) { return norm(g.name).indexOf(q) >= 0; }) : all;
+      if (!list.length) return;
+      var sorted = sortGames(list);
+      var wid = effWinner(y), wg = all.filter(function (g) { return String(g.id) === wid; })[0];
+      var yRated = all.filter(function (g) { return effState(g).total != null; }).length;
+      shown += list.length; rated += list.filter(function (g) { return effState(g).total != null; }).length;
+      var isOpen = q ? true : (hadYears ? !!open[y] : (rFirst && first));
+      first = false;
+      var pct = all.length ? Math.round(yRated * 100 / all.length) : 0;
+      html += '<details class="gvr-year" data-year="' + y + '"' + (isOpen ? ' open' : '') + '>' +
+        '<summary><span class="gvr-y-num">' + dig(y) + '</span>' +
+        '<span class="gvr-y-win">' + (wg ? TROPHY + '<span>' + esc(wg.name) + '</span>' : '') + '</span>' +
+        '<span class="gvr-y-prog"><span class="gvr-y-bar"><i style="width:' + pct + '%"></i></span><span class="gvr-y-cnt">' + dig(yRated) + '/' + dig(all.length) + '</span></span></summary>' +
+        '<div class="gvr-grid">' + sorted.map(function (g) { return cardHtml(g, y, api); }).join('') + '</div></details>';
+    });
+    host.innerHTML = html || '<div class="gvi-empty">' + esc(t(q ? 'nothingMatch' : 'ratingNone')) + '</div>';
+    rFirst = false;
+    var stat = root.querySelector('#gvr-stats');
+    if (stat) stat.innerHTML = '<span><b>' + dig(shown) + '</b> ' + esc(t('games')) + '</span><span><b>' + dig(rated) + '</b> ' + esc(t('rated')) + '</span>';
+    requestAnimationFrame(function () { window.scrollTo(0, scrollY); });
+  }
+
+  function syncRatingBar() {
+    var el = root && root.querySelector('#gvi-rating'); if (!el) return;
+    el.classList.toggle('is-editing', rEdit);
+    var n = dirtyCount();
+    el.querySelectorAll('.gvr-dirty').forEach(function (d) { d.textContent = rEdit ? (n ? t('unsaved').replace('{n}', dig(n)) : t('editing')) : ''; d.classList.toggle('on', rEdit && n > 0); });
+    el.querySelectorAll('[data-ract="sort"]').forEach(function (b) {
+      var on = b.getAttribute('data-key') === rui.sort;
+      b.classList.toggle('on', on);
+      var a = b.querySelector('.gvr-arrow'); if (a) a.textContent = on ? (rui.dir === 'asc' ? '▲' : '▼') : '';
+    });
+    var nc = el.querySelector('[data-ract="nc"]'); if (nc) nc.checked = rui.nc;
+  }
+  function flashMsg(text) {
+    var m = root.querySelector('#gvr-msg'); if (!m) return;
+    m.textContent = text; m.classList.add('on'); clearTimeout(rMsgT);
+    rMsgT = setTimeout(function () { m.classList.remove('on'); }, 3200);
+  }
+
   function renderRating() {
     var el = root && root.querySelector('#gvi-rating'); if (!el) return;
     var api = ratingApi();
     if (!api) { el.innerHTML = '<div class="gvi-empty">' + esc(t('ratingNoApi')) + '</div>'; return; }
-    var scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-    var open = {};
-    el.querySelectorAll('.gvi-rate-year[open]').forEach(function (d) { open[d.getAttribute('data-year')] = 1; });
-    var map = playedGroups();
-    var years = Object.keys(map).map(Number).sort(function (a, b) { return b - a; });
-    if (!years.length) { el.innerHTML = '<div class="gvi-empty">' + esc(t('ratingNone')) + '</div>'; return; }
-    var scores = lj('gameVault_scores_v1', {});
-    var goty = lj('gameVault_goty_v1', {});
-    var html = '<div class="gvi-panel-title"><h3>' + esc(t('gameRating')) + '</h3><p>' + esc(t('ratingSub')) + '</p><p class="gvi-scale">' + esc(t('scale')) + '</p></div>';
-    html += years.map(function (y) {
-      var list = map[y], wid = goty[y] && goty[y].winner != null ? String(goty[y].winner) : '';
-      var wg = list.filter(function (g) { return String(g.id) === wid; })[0];
-      var rated = list.filter(function (g) { return api.totals(scores[String(g.id)] || {}); }).length;
-      var isOpen = open[y] || (ratingFirstDraw && y === years[0]);
-      var head = '<tr><th>#</th><th>' + esc(t('col_game')) + '</th><th>' + esc(t('colRelease')) + '</th>' +
-        api.criteria.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
-        '<th>' + esc(t('colTotal')) + '</th><th>' + esc(t('colRating')) + '</th><th>' + esc(t('colNostalgic')) + '</th><th>' + esc(t('colGoty')) + '</th></tr>';
-      return '<details class="gvi-year gvi-rate-year" data-year="' + y + '"' + (isOpen ? ' open' : '') + '>' +
-        '<summary><span class="gvi-year-main"><b>' + dig(y) + '</b><span class="gvi-rate-winner">' + (wg ? TROPHY + '<span>' + esc(wg.name) + '</span>' : '') + '</span></span>' +
-        '<span class="gvi-year-count" title="' + esc(t('rated')) + '">' + dig(rated) + '/' + dig(list.length) + '</span></summary>' +
-        '<div class="gvi-scroll gvi-rate-scroll"><table class="gvi-table gvi-rate-table"><thead>' + head + '</thead><tbody>' +
-        list.map(function (g, i) { return ratingRow(g, i, y, api, scores, wid); }).join('') +
-        '</tbody></table></div></details>';
+    var scale = [['Bad', '1–4'], ['Not-Bad', '5'], ['Good', '6'], ['Very-Good', '7'], ['Great', '8'], ['Epic-9', '9'], ['Legendary', '10']].map(function (x) {
+      return '<span class="gvi-v gvi-v-' + V_CLASS[x[0]] + '">' + esc(V_NAMES[x[0]][L() === 'ar' ? 1 : 0]) + ' · ' + dig(x[1]) + '</span>';
     }).join('');
-    el.innerHTML = html;
-    ratingFirstDraw = false;
-    requestAnimationFrame(function () { window.scrollTo(0, scrollY); });
+    el.innerHTML =
+      '<div class="gvr-head"><h3>' + esc(t('gameRating')) + '</h3><p>' + esc(t('ratingSub')) + '</p><div class="gvr-scale">' + scale + '</div></div>' +
+      '<div class="gvr-toolbar">' +
+        '<div class="gvr-row">' +
+          '<div class="gvr-search"><input id="gvr-q" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(rui.q) + '" autocomplete="off"></div>' +
+          '<div class="gvr-sort" role="group" aria-label="' + esc(t('sortBy')) + '"><span class="gvr-lbl">' + esc(t('sortBy')) + '</span>' +
+            [['date', 'sDate'], ['name', 'sName'], ['rating', 'sRating']].map(function (x) {
+              return '<button type="button" class="gvr-btn" data-ract="sort" data-key="' + x[0] + '">' + esc(t(x[1])) + ' <span class="gvr-arrow"></span></button>';
+            }).join('') + '</div>' +
+          '<label class="gvr-check"><input type="checkbox" data-ract="nc"><span>' + esc(t('includeNC')) + '</span></label>' +
+        '</div>' +
+        '<div class="gvr-row">' +
+          '<div class="gvr-stats" id="gvr-stats"></div>' +
+          '<div class="gvr-spacer"></div>' +
+          '<button type="button" class="gvr-btn ghost" data-ract="expand">' + esc(t('expandAll')) + '</button>' +
+          '<button type="button" class="gvr-btn ghost" data-ract="collapse">' + esc(t('collapseAll')) + '</button>' +
+          '<span class="gvr-msg" id="gvr-msg"></span><span class="gvr-dirty"></span>' +
+          '<button type="button" class="gvr-btn primary only-view" data-ract="edit">✎ ' + esc(t('edit')) + '</button>' +
+          '<button type="button" class="gvr-btn success only-edit" data-ract="save">✓ ' + esc(t('save')) + '</button>' +
+          '<button type="button" class="gvr-btn danger only-edit" data-ract="cancel">✕ ' + esc(t('cancel')) + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="gvr-list"></div>' +
+      '<div class="gvr-savebar only-edit"><span class="gvr-dirty"></span><span class="gvr-spacer"></span>' +
+        '<button type="button" class="gvr-btn danger" data-ract="cancel">✕ ' + esc(t('cancel')) + '</button>' +
+        '<button type="button" class="gvr-btn success" data-ract="save">✓ ' + esc(t('save')) + '</button></div>';
+    rFirst = true;
+    renderRatingList();
+    syncRatingBar();
   }
-  function updateRatingYear(details) {
-    if (!details) return;
-    var rows = details.querySelectorAll('.gvi-rate-row');
-    var rated = details.querySelectorAll('.gvi-rate-row.rated').length;
-    var badge = details.querySelector('.gvi-year-count');
-    if (badge) badge.textContent = dig(rated) + '/' + dig(rows.length);
-    var w = details.querySelector('.gvi-rate-winner');
-    var win = details.querySelector('.gvi-rate-row.is-winner .gvi-rate-name');
-    if (w) w.innerHTML = win ? TROPHY + '<span>' + esc(win.textContent) + '</span>' : '';
+
+  function refreshCard(card) {
+    var api = ratingApi(), id = card.getAttribute('data-id');
+    var g = D.games.filter(function (x) { return String(x.id) === id; })[0]; if (!g) return;
+    var st = effState(g);
+    card.querySelector('.gvr-total').innerHTML = totalCell(st.total);
+    card.querySelector('.gvr-verdict').innerHTML = vBadge(st.verdict);
+    card.classList.toggle('rated', st.total != null);
+    Object.keys(V_CLASS).forEach(function (k) { card.classList.remove('v-' + V_CLASS[k]); });
+    if (V_CLASS[st.verdict]) card.classList.add('v-' + V_CLASS[st.verdict]);
+    var nos = card.querySelector('[data-ract="nos"]'); if (nos) nos.checked = st.nos;
+    card.querySelectorAll('.gvr-crit').forEach(function (c) { var i = c.querySelector('.gvr-in'); c.classList.toggle('has', !!(i && i.value !== '')); });
+    updateYearHead(card.closest('.gvr-year'));
+  }
+  function updateYearHead(det) {
+    if (!det) return;
+    var y = det.getAttribute('data-year'), cards = det.querySelectorAll('.gvr-card');
+    var rated = det.querySelectorAll('.gvr-card.rated').length;
+    var cnt = det.querySelector('.gvr-y-cnt'), bar = det.querySelector('.gvr-y-bar i');
+    if (cnt) cnt.textContent = dig(rated) + '/' + dig(cards.length);
+    if (bar) bar.style.width = (cards.length ? Math.round(rated * 100 / cards.length) : 0) + '%';
+    var wid = effWinner(y), w = det.querySelector('.gvr-y-win'), name = '';
+    cards.forEach(function (c) {
+      var on = c.getAttribute('data-id') === wid;
+      c.classList.toggle('is-winner', on);
+      var b = c.querySelector('.gvr-goty'); if (b) b.classList.toggle('on', on);
+      if (on) name = c.querySelector('.gvr-name').textContent;
+    });
+    if (w) w.innerHTML = name ? TROPHY + '<span>' + esc(name) + '</span>' : '';
+  }
+  function normScore(raw) {
+    if (raw === '' || raw == null) return null;
+    var n = Number(raw); if (!isFinite(n)) return null;
+    return Math.round(Math.min(5, Math.max(0, n)) * 2) / 2;
+  }
+
+  function onRatingInput(e) {
+    var el = e.target;
+    if (el.id === 'gvr-q') { rui.q = el.value; renderRatingList(); return; }
+    if (!rEdit || !el.classList || !el.classList.contains('gvr-in')) return;
+    var card = el.closest('.gvr-card'), id = card.getAttribute('data-id');
+    (rDraft[id] = rDraft[id] || {})[el.getAttribute('data-crit')] = normScore(el.value);
+    refreshCard(card); syncRatingBar();
   }
   function onRatingChange(e) {
-    var el = e.target, act = el.getAttribute && el.getAttribute('data-act');
-    if (act !== 'rate' && act !== 'nostalgic') return;
-    var api = ratingApi(); if (!api) return;
-    var tr = el.closest('tr'); if (!tr) return;
-    var id = tr.getAttribute('data-id');
-    if (act === 'rate') {
-      var res = api.setScore(id, el.getAttribute('data-crit'), el.value);
-      if (!res) return;
-      el.value = res.value == null ? '' : res.value;
-      tr.querySelector('.gvi-rate-total').innerHTML = totalHtml(res.total);
-      tr.querySelector('.gvi-rate-verdict').innerHTML = vBadge(res.verdict);
-      tr.classList.toggle('rated', res.total != null);
-      var nos = tr.querySelector('input[data-act="nostalgic"]'); if (nos) nos.checked = res.verdict === 'NOSTALGIC';
-    } else {
-      var r2 = api.setNostalgic(id, el.checked);
-      tr.querySelector('.gvi-rate-verdict').innerHTML = vBadge(r2.verdict);
-      el.checked = r2.verdict === 'NOSTALGIC';
+    var el = e.target, act = el.getAttribute && el.getAttribute('data-ract');
+    if (el.classList && el.classList.contains('gvr-in') && rEdit) {
+      var v = normScore(el.value); el.value = v == null ? '' : v;
+      var card = el.closest('.gvr-card'), id = card.getAttribute('data-id');
+      (rDraft[id] = rDraft[id] || {})[el.getAttribute('data-crit')] = v;
+      refreshCard(card); syncRatingBar(); return;
     }
-    updateRatingYear(tr.closest('.gvi-rate-year'));
+    if (act === 'nc') { rui.nc = el.checked; ruiSave(); renderRatingList(); syncRatingBar(); return; }
+    if (act === 'nos' && rEdit) {
+      var c2 = el.closest('.gvr-card'); rNos[c2.getAttribute('data-id')] = el.checked;
+      refreshCard(c2); syncRatingBar();
+    }
+  }
+  function ratingSave() {
+    var api = ratingApi(); if (!api) return;
+    var n = dirtyCount(), ids = {};
+    Object.keys(rDraft).forEach(function (k) { ids[k] = 1; }); Object.keys(rNos).forEach(function (k) { ids[k] = 1; });
+    var items = Object.keys(ids).map(function (id) {
+      var it = { id: id };
+      if (rDraft[id]) it.scores = rDraft[id];
+      if (id in rNos) it.nostalgic = rNos[id];
+      return it;
+    });
+    if (items.length) api.saveMany(items);
+    Object.keys(rWin).forEach(function (y) { api.setWinnerExact(y, rWin[y]); });
+    rDraft = {}; rNos = {}; rWin = {}; rEdit = false;
+    renderRatingList(); syncRatingBar();
+    flashMsg(n ? t('saved').replace('{n}', dig(n)) : t('nothingToSave'));
+  }
+  function ratingCancel() {
+    if (dirtyCount() && !window.confirm(t('confirmCancel'))) return;
+    rDraft = {}; rNos = {}; rWin = {}; rEdit = false;
+    renderRatingList(); syncRatingBar();
   }
   function onRatingClick(e) {
-    var b = e.target.closest && e.target.closest('[data-act="winner"]'); if (!b) return;
-    var api = ratingApi(); if (!api) return;
-    var tr = b.closest('tr'), details = b.closest('.gvi-rate-year'); if (!tr || !details) return;
-    var next = api.setWinner(tr.getAttribute('data-year'), tr.getAttribute('data-id'));
-    details.querySelectorAll('.gvi-rate-row').forEach(function (r) {
-      var on = next != null && r.getAttribute('data-id') === String(next);
-      r.classList.toggle('is-winner', on);
-      var btn = r.querySelector('.gvi-trophy'); if (btn) btn.classList.toggle('on', on);
-    });
-    updateRatingYear(details);
+    var b = e.target.closest && e.target.closest('[data-ract]'); if (!b || b.tagName === 'INPUT') return;
+    var act = b.getAttribute('data-ract');
+    if (act === 'sort') {
+      var k = b.getAttribute('data-key');
+      if (rui.sort === k) rui.dir = rui.dir === 'asc' ? 'desc' : 'asc'; else { rui.sort = k; rui.dir = k === 'name' ? 'asc' : 'desc'; }
+      ruiSave(); renderRatingList(); syncRatingBar();
+    } else if (act === 'edit') { rEdit = true; renderRatingList(); syncRatingBar(); }
+    else if (act === 'save') ratingSave();
+    else if (act === 'cancel') ratingCancel();
+    else if (act === 'expand' || act === 'collapse') {
+      root.querySelectorAll('#gvr-list .gvr-year').forEach(function (d) { d.open = act === 'expand'; });
+    } else if (act === 'winner' && rEdit) {
+      var card = b.closest('.gvr-card'), y = card.getAttribute('data-year'), id = card.getAttribute('data-id');
+      rWin[y] = effWinner(y) === id ? null : id;
+      updateYearHead(card.closest('.gvr-year')); syncRatingBar();
+    }
   }
 
   function drawFrame() {
+
     root.setAttribute('dir', L() === 'ar' ? 'rtl' : 'ltr');
     root.innerHTML =
       '<div class="gvi-head"><h2>' + esc(t('tab')) + '</h2><p>' + esc(t('playSub')) + '</p></div>' +
@@ -481,7 +673,6 @@
     renderReportTabs();
     renderTop();
     renderBestYear();
-    ratingFirstDraw = true;
     renderRating();
   }
 
@@ -583,33 +774,127 @@
     'body.light #insights-section .gvi-check-box{border-color:var(--lt-blue-2,#1565d8);background:#fff}' +
     'body.light #insights-section .gvi-year-game.checked .gvi-check-box{background:var(--lt-blue-2,#1565d8);border-color:var(--lt-blue,#0b4fb3)}' +
     'body.light #insights-section .gvi-year-game.checked .gvi-check-box:after{color:#fff}' +
-    '#insights-section .gvi-scale{font-size:12px;opacity:.75;margin:6px 0 0}' +
-    '#insights-section .gvi-rate-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}' +
-    '#insights-section .gvi-rate-table{min-width:1080px;font-size:13px}' +
-    '#insights-section .gvi-rate-table th,#insights-section .gvi-rate-table td{padding:6px 7px;text-align:center;white-space:nowrap}' +
-    '#insights-section .gvi-rate-table td.gvi-rate-name{text-align:start;white-space:normal;min-width:170px;font-weight:600}' +
-    '#insights-section .gvi-rate-rel{opacity:.7;font-size:12px}' +
-    '#insights-section .gvi-rate-in{width:54px;padding:5px 4px;text-align:center;border-radius:5px;border:1px solid var(--line-strong,rgba(255,255,255,.22));background:var(--panel-2,rgba(255,255,255,.06));color:inherit;font:inherit;-moz-appearance:textfield}' +
-    '#insights-section .gvi-rate-in:focus{outline:none;border-color:var(--brass,#c9963f);box-shadow:0 0 0 2px rgba(201,150,63,.25)}' +
-    '#insights-section .gvi-rate-total b{font-size:15px;color:var(--brass-bright,#e3b15c)}#insights-section .gvi-rate-total small{opacity:.6;margin-inline-start:2px}' +
-    '#insights-section .gvi-rate-row.is-winner{background:rgba(227,177,92,.10)}' +
-    '#insights-section .gvi-trophy{appearance:none;border:1px solid var(--line-strong,rgba(255,255,255,.2));background:transparent;color:inherit;opacity:.45;border-radius:8px;padding:4px 6px;cursor:pointer;line-height:0;transition:.15s}' +
-    '#insights-section .gvi-trophy:hover{opacity:.9}#insights-section .gvi-trophy.on{opacity:1;color:#ffd24d;border-color:#d4af37;background:rgba(255,210,77,.14)}' +
-    '#insights-section .gvi-rate-winner{display:inline-flex;align-items:center;gap:6px;color:#ffd24d;font-weight:600;font-size:13px}#insights-section .gvi-rate-winner svg{width:16px;height:16px}' +
-    '#insights-section .gvi-v{display:inline-block;padding:3px 9px;border-radius:12px;border:1px solid currentColor;font-weight:700;font-size:12px}' +
-    '#insights-section .gvi-v-legendary{color:#ffd700;background:rgba(255,215,0,.12)}#insights-section .gvi-v-epic{color:#c58bff;background:rgba(168,85,247,.14)}' +
-    '#insights-section .gvi-v-nostalgic{color:#d9a21b;background:rgba(184,134,11,.14)}#insights-section .gvi-v-great{color:#ffe44d;background:rgba(255,228,77,.1)}' +
-    '#insights-section .gvi-v-very-good{color:#45d483;background:rgba(69,212,131,.1)}#insights-section .gvi-v-good{color:#fff;background:rgba(255,255,255,.08)}' +
-    '#insights-section .gvi-v-not-bad{color:#ff6b6b;background:rgba(255,82,82,.1)}#insights-section .gvi-v-bad{color:#ff4d4d;background:rgba(139,0,0,.25)}' +
-    '#insights-section .gvi-v-none{opacity:.4}' +
-    'body.light #insights-section .gvi-rate-in{background:#fff;border-color:var(--lt-silver-2,#b3d4f5)}' +
-    'body.light #insights-section .gvi-rate-total b{color:var(--lt-blue-2,#1565d8)}' +
-    'body.light #insights-section .gvi-rate-row.is-winner{background:rgba(255,196,0,.13)}' +
-    'body.light #insights-section .gvi-trophy.on,body.light #insights-section .gvi-rate-winner{color:#b87800}' +
-    'body.light #insights-section .gvi-v-legendary{color:#8a5d00;background:#fff4cf}body.light #insights-section .gvi-v-epic{color:#7a2fc4;background:#f1e6ff}' +
-    'body.light #insights-section .gvi-v-nostalgic{color:#7a5806;background:#f8edd2}body.light #insights-section .gvi-v-great{color:#7a6a00;background:#fffadb}' +
-    'body.light #insights-section .gvi-v-very-good{color:#0d7a45;background:#e6f6ee}body.light #insights-section .gvi-v-good{color:#0a3a82;background:#eaf1fb}' +
-    'body.light #insights-section .gvi-v-not-bad{color:#c22b2b;background:#fdeaea}body.light #insights-section .gvi-v-bad{color:#8b0000;background:#fbe4e4}' +
+    '#insights-section .gvr-head h3{margin:0 0 4px;font-size:20px}' +
+    '#insights-section .gvr-head p{margin:0 0 10px;opacity:.75;font-size:13px;line-height:1.6}' +
+    '#insights-section .gvr-scale{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}' +
+    '#insights-section .gvr-toolbar{display:grid;gap:10px;padding:12px;border:1px solid var(--line-strong,rgba(255,255,255,.14));border-radius:12px;background:var(--panel-2,rgba(255,255,255,.04));margin-bottom:14px}' +
+    '#insights-section .gvr-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}' +
+    '#insights-section .gvr-spacer{flex:1}' +
+    '#insights-section .gvr-search input{width:230px;max-width:100%;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid var(--line-strong,rgba(255,255,255,.2));background:transparent;color:inherit;font:inherit;font-size:13px}' +
+    '#insights-section .gvr-search input:focus,#insights-section .gvr-in:focus{outline:none;border-color:var(--brass,#c9963f);box-shadow:0 0 0 2px rgba(201,150,63,.25)}' +
+    '#insights-section .gvr-sort{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+    '#insights-section .gvr-lbl{opacity:.7;font-size:12px}' +
+    '#insights-section .gvr-btn{appearance:none;border:1px solid var(--line-strong,rgba(255,255,255,.22));background:transparent;color:inherit;font:inherit;font-size:13px;padding:7px 13px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:.15s}' +
+    '#insights-section .gvr-btn:hover{border-color:var(--brass,#c9963f)}' +
+    '#insights-section .gvr-btn.on{border-color:var(--brass,#c9963f);background:rgba(201,150,63,.18);color:var(--brass-bright,#e3b15c);font-weight:700}' +
+    '#insights-section .gvr-btn.ghost{opacity:.8}' +
+    '#insights-section .gvr-btn.primary{background:var(--brass,#c9963f);border-color:var(--brass,#c9963f);color:#1a1305;font-weight:700}' +
+    '#insights-section .gvr-btn.success{background:#1f9d5c;border-color:#1f9d5c;color:#fff;font-weight:700}' +
+    '#insights-section .gvr-btn.danger{border-color:#c0504d;color:#ff8d8a}' +
+    '#insights-section .gvr-arrow{font-size:10px}' +
+    '#insights-section .gvr-check{display:inline-flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}' +
+    '#insights-section .gvr-stats span{margin-inline-end:14px;font-size:13px;opacity:.9}' +
+    '#insights-section .gvr-stats b{color:var(--brass-bright,#e3b15c)}' +
+    '#insights-section .gvr-dirty{font-size:12px;opacity:.75}' +
+    '#insights-section .gvr-dirty.on{color:#ffb454;opacity:1;font-weight:700}' +
+    '#insights-section .gvr-msg{font-size:12.5px;color:#45d483;font-weight:700;opacity:0;transition:opacity .3s}' +
+    '#insights-section .gvr-msg.on{opacity:1}' +
+    '#insights-section .only-edit{display:none}' +
+    '#insights-section .is-editing .only-edit{display:inline-flex}' +
+    '#insights-section .is-editing .only-view{display:none}' +
+    '#insights-section .is-editing .gvr-savebar.only-edit{display:flex}' +
+    '#insights-section .gvr-savebar{position:sticky;bottom:10px;z-index:6;align-items:center;gap:10px;padding:10px 14px;margin-top:14px;border-radius:12px;background:rgba(20,24,34,.97);border:1px solid var(--brass,#c9963f);box-shadow:0 8px 26px rgba(0,0,0,.45)}' +
+    '#insights-section .gvr-year{border:1px solid var(--line-strong,rgba(255,255,255,.14));border-radius:12px;margin-bottom:12px;background:var(--panel,rgba(255,255,255,.03));overflow:hidden}' +
+    '#insights-section .gvr-year>summary{display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;list-style:none}' +
+    '#insights-section .gvr-year>summary::-webkit-details-marker{display:none}' +
+    '#insights-section .gvr-year>summary::before{content:\'\\25B8\';opacity:.6;transition:transform .15s}' +
+    '#insights-section .gvr-year[open]>summary::before{transform:rotate(90deg)}' +
+    '#insights-section .gvr-y-num{font-size:24px;font-weight:800;color:var(--brass-bright,#e3b15c);min-width:64px}' +
+    '#insights-section .gvr-y-win{display:inline-flex;gap:6px;align-items:center;color:#ffd24d;font-weight:600;font-size:13px;min-width:0}' +
+    '#insights-section .gvr-y-win svg{width:16px;height:16px;flex:none}' +
+    '#insights-section .gvr-y-prog{margin-inline-start:auto;display:flex;align-items:center;gap:8px;font-size:12px}' +
+    '#insights-section .gvr-y-bar{width:90px;height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}' +
+    '#insights-section .gvr-y-bar i{display:block;height:100%;background:linear-gradient(90deg,#1f9d5c,#45d483)}' +
+    '#insights-section .gvr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;padding:6px 14px 16px}' +
+    '#insights-section .gvr-card{--vc:rgba(255,255,255,.22);display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line-strong,rgba(255,255,255,.14));border-inline-start:4px solid var(--vc);background:var(--panel-2,rgba(255,255,255,.04))}' +
+    '#insights-section .gvr-card.is-winner{box-shadow:0 0 0 1px #d4af37,0 6px 20px rgba(212,175,55,.18)}' +
+    '#insights-section .gvr-card.v-legendary{--vc:#ffd700}' +
+    '#insights-section .gvr-card.v-epic{--vc:#c58bff}' +
+    '#insights-section .gvr-card.v-great{--vc:#ffe44d}' +
+    '#insights-section .gvr-card.v-very-good{--vc:#45d483}' +
+    '#insights-section .gvr-card.v-good{--vc:#e6e6e6}' +
+    '#insights-section .gvr-card.v-not-bad{--vc:#ff6b6b}' +
+    '#insights-section .gvr-card.v-bad{--vc:#ff4d4d}' +
+    '#insights-section .gvr-card.v-nostalgic{--vc:#d9a21b}' +
+    '#insights-section .gvr-top{display:flex;gap:10px;align-items:center}' +
+    '#insights-section .gvr-cover{position:relative;width:46px;height:62px;border-radius:7px;overflow:hidden;flex:none;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center}' +
+    '#insights-section .gvr-ini{font-weight:800;opacity:.45;font-size:20px}' +
+    '#insights-section .gvr-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
+    '#insights-section .gvr-title{flex:1;min-width:0}' +
+    '#insights-section .gvr-name{font-weight:700;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '#insights-section .gvr-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11.5px;opacity:.8;margin-top:3px}' +
+    '#insights-section .gvr-tag{padding:1px 8px;border-radius:99px;border:1px solid #e0a43a;color:#e0a43a;font-size:10.5px;font-weight:700}' +
+    '#insights-section .gvr-score{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;min-width:76px}' +
+    '#insights-section .gvr-total{display:flex;align-items:baseline;gap:2px}' +
+    '#insights-section .gvr-total-n{font-size:25px;font-weight:800;line-height:1;color:var(--vc,#e3b15c)}' +
+    '#insights-section .gvr-total-n.none{opacity:.35}' +
+    '#insights-section .gvr-total-of{font-size:11px;opacity:.6}' +
+    '#insights-section .gvr-crits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}' +
+    '#insights-section .gvr-crit{display:flex;flex-direction:column;gap:3px;padding:5px 5px 6px;border-radius:8px;background:rgba(255,255,255,.04);text-align:center;min-width:0;border:1px solid transparent}' +
+    '#insights-section .gvr-crit.has{background:rgba(255,255,255,.08)}' +
+    '#insights-section .gvr-crit-l{font-size:10px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#insights-section .gvr-crit-v{font-size:15px}' +
+    '#insights-section .is-editing .gvr-crit{border-color:rgba(255,255,255,.12)}' +
+    '#insights-section .gvr-in{width:100%;box-sizing:border-box;text-align:center;padding:4px 2px;border-radius:6px;border:1px solid var(--line-strong,rgba(255,255,255,.2));background:transparent;color:inherit;font:inherit;font-size:14px;-moz-appearance:textfield}' +
+    '#insights-section .gvr-in::-webkit-outer-spin-button,#insights-section .gvr-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}' +
+    '#insights-section .gvr-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}' +
+    '#insights-section .gvr-nos{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer}' +
+    '#insights-section .gvr-nos.off{opacity:.55;cursor:default}' +
+    '#insights-section .gvr-goty{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line-strong,rgba(255,255,255,.2));background:transparent;color:inherit;font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer}' +
+    '#insights-section .gvr-goty svg{width:15px;height:15px}' +
+    '#insights-section .gvr-goty:disabled{cursor:default;opacity:.4}' +
+    '#insights-section .gvr-goty.on,#insights-section .gvr-goty.on:disabled{opacity:1;color:#ffd24d;border-color:#d4af37;background:rgba(255,210,77,.14)}' +
+    '#insights-section .gvi-v{display:inline-block;padding:3px 9px;border-radius:12px;border:1px solid currentColor;font-weight:700;font-size:12px;white-space:nowrap}' +
+    '#insights-section .gvi-v-legendary{color:#ffd700;background:rgba(255,215,0,.12)}' +
+    '#insights-section .gvi-v-epic{color:#c58bff;background:rgba(168,85,247,.14)}' +
+    '#insights-section .gvi-v-nostalgic{color:#d9a21b;background:rgba(184,134,11,.14)}' +
+    '#insights-section .gvi-v-great{color:#ffe44d;background:rgba(255,228,77,.1)}' +
+    '#insights-section .gvi-v-very-good{color:#45d483;background:rgba(69,212,131,.1)}' +
+    '#insights-section .gvi-v-good{color:#fff;background:rgba(255,255,255,.08)}' +
+    '#insights-section .gvi-v-not-bad{color:#ff6b6b;background:rgba(255,82,82,.1)}' +
+    '#insights-section .gvi-v-bad{color:#ff4d4d;background:rgba(139,0,0,.25)}' +
+    '#insights-section .gvi-v-none{opacity:.35}' +
+    '@media(max-width:560px){#insights-section .gvr-grid{grid-template-columns:1fr;padding:6px 10px 14px}#insights-section .gvr-search{flex:1 1 100%}#insights-section .gvr-search input{width:100%}#insights-section .gvr-y-bar{display:none}#insights-section .gvr-year>summary{gap:10px;padding:11px 12px}#insights-section .gvr-y-win span{max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}' +
+    'body.light #insights-section .gvr-toolbar,body.light #insights-section .gvr-card,body.light #insights-section .gvr-year{background:#fff;border-color:#cfe0f5}' +
+    'body.light #insights-section .gvr-card{border-inline-start-color:var(--vc)}' +
+    'body.light #insights-section .gvr-crit{background:#eef4fc}' +
+    'body.light #insights-section .gvr-crit.has{background:#e1edfb}' +
+    'body.light #insights-section .gvr-in,body.light #insights-section .gvr-search input{background:#fff;border-color:#b3d4f5;color:#10233f}' +
+    'body.light #insights-section .gvr-btn{border-color:#b3d4f5;color:#10233f}' +
+    'body.light #insights-section .gvr-btn.on{background:#e7f1ff;color:#1565d8;border-color:#1565d8}' +
+    'body.light #insights-section .gvr-btn.primary{background:#1565d8;border-color:#1565d8;color:#fff}' +
+    'body.light #insights-section .gvr-btn.success{background:#1f9d5c;color:#fff}' +
+    'body.light #insights-section .gvr-btn.danger{color:#c22b2b;border-color:#e6a4a4}' +
+    'body.light #insights-section .gvr-y-num,body.light #insights-section .gvr-stats b{color:#1565d8}' +
+    'body.light #insights-section .gvr-y-bar{background:#dbe8f8}' +
+    'body.light #insights-section .gvr-savebar{background:#fff;border-color:#1565d8;box-shadow:0 8px 26px rgba(21,101,216,.2)}' +
+    'body.light #insights-section .gvr-card.v-good{--vc:#7f98b8}' +
+    'body.light #insights-section .gvr-card.v-great{--vc:#d4b400}' +
+    'body.light #insights-section .gvr-card.v-legendary{--vc:#d29a00}' +
+    'body.light #insights-section .gvr-card.v-epic{--vc:#8a3fd6}' +
+    'body.light #insights-section .gvr-card.v-very-good{--vc:#16a05a}' +
+    'body.light #insights-section .gvr-y-win,body.light #insights-section .gvr-goty.on,body.light #insights-section .gvr-goty.on:disabled{color:#b87800}' +
+    'body.light #insights-section .gvr-goty.on,body.light #insights-section .gvr-goty.on:disabled{background:#fff4cf;border-color:#d2a72e}' +
+    'body.light #insights-section .gvr-goty{border-color:#b3d4f5}' +
+    'body.light #insights-section .gvr-tag{color:#b87800;border-color:#d2a72e}' +
+    'body.light #insights-section .gvi-v-legendary{color:#8a5d00;background:#fff4cf}' +
+    'body.light #insights-section .gvi-v-epic{color:#7a2fc4;background:#f1e6ff}' +
+    'body.light #insights-section .gvi-v-nostalgic{color:#7a5806;background:#f8edd2}' +
+    'body.light #insights-section .gvi-v-great{color:#7a6a00;background:#fffadb}' +
+    'body.light #insights-section .gvi-v-very-good{color:#0d7a45;background:#e6f6ee}' +
+    'body.light #insights-section .gvi-v-good{color:#0a3a82;background:#eaf1fb}' +
+    'body.light #insights-section .gvi-v-not-bad{color:#c22b2b;background:#fdeaea}' +
+    'body.light #insights-section .gvi-v-bad{color:#8b0000;background:#fbe4e4}' +
     '@media(min-width:1001px){.tabnav{grid-template-columns:repeat(7,minmax(0,1fr)) !important}}@media(max-width:640px){.gvi-card{flex-direction:column}.gvi-best-winner{grid-template-columns:1fr}.gvi-years{grid-template-columns:1fr}}';
 
   function inject() {
@@ -665,6 +950,7 @@
       }
     });
 
+    root.addEventListener('input', onRatingInput);
     root.addEventListener('change', onRatingChange);
     root.addEventListener('click', onRatingClick);
 
