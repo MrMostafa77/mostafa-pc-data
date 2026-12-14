@@ -57,7 +57,11 @@
     allGames: ['games in this year', 'ألعاب في هذه السنة'],
     checkHint: ['Check each game you played. You can collapse or expand any year.', 'ضع علامة أمام كل لعبة لعبتها. يمكنك طي أو فتح أي سنة.'],
     gameRating: ['Game Rating', 'تقييم الألعاب'],
-    ratingSub: ['Every game you played, grouped by release year. Press Edit, score each aspect out of 5, then Save: the Total (out of 10) sets the rating label in the Library and Reports. Pick the Game of the Year with the trophy.', 'كل الألعاب التي لعبتها مقسمة حسب سنة الإصدار. اضغط تعديل وقيّم كل جانب من 5 ثم احفظ: المجموع (من 10) يحدد التصنيف في المكتبة والتقارير. اختر لعبة السنة بالكأس.'],
+    ratingSub: ['Every game grouped by release year. Press Edit, score each aspect out of 5, then Save: the Total (out of 10) sets the rating label in the Library and Reports. Pick the Game of the Year with the trophy.', 'كل الألعاب مقسمة حسب سنة الإصدار. اضغط تعديل وقيّم كل جانب من 5 ثم احفظ: المجموع (من 10) يحدد التصنيف في المكتبة والتقارير. اختر لعبة السنة بالكأس.'],
+    inspireNote: ['Total = average of the 7 aspects × 2, plus the Inspire number added in full (max 10).', 'المجموع = متوسط الجوانب السبعة × 2، ثم يُضاف رقم Inspire كاملًا (بحد أقصى 10).'],
+    inspireTip: ['Added in full to the Total', 'يُضاف كاملًا إلى المجموع'],
+    includeNP: ['Include games not played yet', 'تضمين الألعاب التي لم تُلعب بعد'],
+    notPlayed: ['Not played yet', 'لم تُلعب بعد'],
     ratingNoApi: ['Rating tools are not ready yet. Reload the page.', 'أدوات التقييم غير جاهزة بعد. أعد تحميل الصفحة.'],
     ratingNone: ['No played games found.', 'لا توجد ألعاب تم لعبها.'],
     nothingMatch: ['No games match your search.', 'لا توجد ألعاب مطابقة للبحث.'],
@@ -327,10 +331,10 @@
      Cards per played game, grouped by release year. Read-only until "Edit" is pressed;
      changes are kept as a draft and written (with the Library label + Reports card) on "Save". */
   var RUI_KEY = 'gameVault_ratingUi_v1';
-  var rui = (function () { var d = lj(RUI_KEY, {}); return { sort: ({ date: 1, name: 1, rating: 1 })[d.sort] ? d.sort : 'date', dir: d.dir === 'asc' ? 'asc' : 'desc', nc: !!d.nc, q: '' }; })();
+  var rui = (function () { var d = lj(RUI_KEY, {}); return { sort: ({ date: 1, name: 1, rating: 1 })[d.sort] ? d.sort : 'date', dir: d.dir === 'asc' ? 'asc' : 'desc', nc: !!d.nc, np: !!d.np, q: '' }; })();
   var rEdit = false, rDraft = {}, rNos = {}, rWin = {}, rMsgT = null, rFirst = true;
   var rYears = {}, rSaved = {}, rGoty = {};
-  function ruiSave() { try { LS.setItem(RUI_KEY, JSON.stringify({ sort: rui.sort, dir: rui.dir, nc: rui.nc })); } catch (e) {} }
+  function ruiSave() { try { LS.setItem(RUI_KEY, JSON.stringify({ sort: rui.sort, dir: rui.dir, nc: rui.nc, np: rui.np })); } catch (e) {} }
   function ratingApi() { return window.GameVaultRating || null; }
   function releaseYear(g) {
     var y = Number(g.year);
@@ -360,9 +364,11 @@
     D.games.forEach(function (g) {
       var y = releaseYear(g); if (!y) return;
       var rows = gameRows(g);
-      if (!(rows.length > 0 || validDate(g.startDate))) return;
+      var st = String(g.playingState || '');
+      var played = rows.length > 0 || !!validDate(g.startDate) || !!validDate(g.endDate) || st === 'Done' || st === 'Not-Completed';
       var key = String(g.id) + '|' + norm(g.name); if (seen[key]) return; seen[key] = 1;
-      g._nc = isNotCompleted(g, rows);
+      g._np = !played;
+      g._nc = played && isNotCompleted(g, rows);
       (map[y] = map[y] || []).push(g);
     });
     return map;
@@ -406,7 +412,8 @@
     var st = effState(g), id = String(g.id), isWin = effWinner(y) === id;
     var crits = api.criteria.map(function (c) {
       var v = st.sc[c];
-      return '<label class="gvr-crit' + (v != null ? ' has' : '') + '"><span class="gvr-crit-l">' + esc(c) + '</span>' +
+      var bonus = c === 'Inspire';
+      return '<label class="gvr-crit' + (v != null ? ' has' : '') + (bonus ? ' bonus' : '') + '"' + (bonus ? ' title="' + esc(t('inspireTip')) + '"' : '') + '><span class="gvr-crit-l">' + (bonus ? '+ ' : '') + esc(c) + '</span>' +
         (rEdit
           ? '<input class="gvr-in" type="number" min="0" max="5" step="0.5" inputmode="decimal" placeholder="–" data-crit="' + esc(c) + '" value="' + (v != null ? esc(v) : '') + '">'
           : '<b class="gvr-crit-v">' + (v != null ? esc(dig(v)) : '–') + '</b>') + '</label>';
@@ -414,7 +421,7 @@
     return '<article class="gvr-card ' + (V_CLASS[st.verdict] ? 'v-' + V_CLASS[st.verdict] : '') + (st.total != null ? ' rated' : '') + (isWin ? ' is-winner' : '') + '" data-id="' + esc(id) + '" data-year="' + y + '">' +
       '<div class="gvr-top">' + coverHtml(g) +
         '<div class="gvr-title"><div class="gvr-name" title="' + esc(g.name) + '">' + esc(g.name) + '</div>' +
-          '<div class="gvr-meta"><span>' + esc(g.releaseDate || '') + '</span>' + (g._nc ? '<span class="gvr-tag">' + esc(t('notCompleted')) + '</span>' : '') + '</div></div>' +
+          '<div class="gvr-meta"><span>' + esc(g.releaseDate || '') + '</span>' + (g._nc ? '<span class="gvr-tag">' + esc(t('notCompleted')) + '</span>' : '') + (g._np ? '<span class="gvr-tag np">' + esc(t('notPlayed')) + '</span>' : '') + '</div></div>' +
         '<div class="gvr-score"><div class="gvr-total">' + totalCell(st.total) + '</div><div class="gvr-verdict">' + vBadge(st.verdict) + '</div></div>' +
       '</div>' +
       '<div class="gvr-crits">' + crits + '</div>' +
@@ -451,7 +458,7 @@
     years.sort(function (a, b) { return rui.sort === 'date' && rui.dir === 'asc' ? a - b : b - a; });
     var shown = 0, rated = 0, ncCount = 0, html = '', first = true;
     years.forEach(function (y) {
-      var all = map[y].filter(function (g) { return rui.nc || !g._nc; });
+      var all = map[y].filter(function (g) { return (rui.nc || !g._nc) && (rui.np || !g._np); });
       all.forEach(function (g) { if (g._nc) ncCount++; });
       var list = q ? all.filter(function (g) { return norm(g.name).indexOf(q) >= 0; }) : all;
       if (!list.length) return;
@@ -486,6 +493,7 @@
       var a = b.querySelector('.gvr-arrow'); if (a) a.textContent = on ? (rui.dir === 'asc' ? '▲' : '▼') : '';
     });
     var nc = el.querySelector('[data-ract="nc"]'); if (nc) nc.checked = rui.nc;
+    var np = el.querySelector('[data-ract="np"]'); if (np) np.checked = rui.np;
   }
   function flashMsg(text) {
     var m = root.querySelector('#gvr-msg'); if (!m) return;
@@ -501,7 +509,7 @@
       return '<span class="gvi-v gvi-v-' + V_CLASS[x[0]] + '">' + esc(V_NAMES[x[0]][L() === 'ar' ? 1 : 0]) + ' · ' + dig(x[1]) + '</span>';
     }).join('');
     el.innerHTML =
-      '<div class="gvr-head"><h3>' + esc(t('gameRating')) + '</h3><p>' + esc(t('ratingSub')) + '</p><div class="gvr-scale">' + scale + '</div></div>' +
+      '<div class="gvr-head"><h3>' + esc(t('gameRating')) + '</h3><p>' + esc(t('ratingSub')) + '</p><p class="gvr-note">' + esc(t('inspireNote')) + '</p><div class="gvr-scale">' + scale + '</div></div>' +
       '<div class="gvr-toolbar">' +
         '<div class="gvr-row">' +
           '<div class="gvr-search"><input id="gvr-q" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(rui.q) + '" autocomplete="off"></div>' +
@@ -510,6 +518,7 @@
               return '<button type="button" class="gvr-btn" data-ract="sort" data-key="' + x[0] + '">' + esc(t(x[1])) + ' <span class="gvr-arrow"></span></button>';
             }).join('') + '</div>' +
           '<label class="gvr-check"><input type="checkbox" data-ract="nc"><span>' + esc(t('includeNC')) + '</span></label>' +
+          '<label class="gvr-check"><input type="checkbox" data-ract="np"><span>' + esc(t('includeNP')) + '</span></label>' +
         '</div>' +
         '<div class="gvr-row">' +
           '<div class="gvr-stats" id="gvr-stats"></div>' +
@@ -583,6 +592,7 @@
       refreshCard(card); syncRatingBar(); return;
     }
     if (act === 'nc') { rui.nc = el.checked; ruiSave(); renderRatingList(); syncRatingBar(); return; }
+    if (act === 'np') { rui.np = el.checked; ruiSave(); renderRatingList(); syncRatingBar(); return; }
     if (act === 'nos' && rEdit) {
       var c2 = el.closest('.gvr-card'); rNos[c2.getAttribute('data-id')] = el.checked;
       refreshCard(c2); syncRatingBar();
@@ -831,7 +841,14 @@
     '#insights-section .gvr-ini{font-weight:800;opacity:.45;font-size:20px}' +
     '#insights-section .gvr-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
     '#insights-section .gvr-title{flex:1;min-width:0}' +
-    '#insights-section .gvr-name{font-weight:700;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '#insights-section .gvr-name{font-weight:700;font-size:14.5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word}' +
+    '#insights-section .gvr-note{margin:0 0 10px;font-size:12.5px;color:var(--brass-bright,#e3b15c);opacity:.95}' +
+    '#insights-section .gvr-crit.bonus{border:1px dashed #c58bff;background:rgba(168,85,247,.10)}' +
+    '#insights-section .gvr-crit.bonus .gvr-crit-l{color:#c58bff;opacity:1;font-weight:700}' +
+    '#insights-section .gvr-tag.np{border-color:#7c8aa5;color:#9fb0cc}' +
+    'body.light #insights-section .gvr-note{color:#1565d8}' +
+    'body.light #insights-section .gvr-crit.bonus{background:#f4ecff;border-color:#a56be0}body.light #insights-section .gvr-crit.bonus .gvr-crit-l{color:#7a2fc4}' +
+    'body.light #insights-section .gvr-tag.np{color:#4d6a96;border-color:#9db3d3}' +
     '#insights-section .gvr-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11.5px;opacity:.8;margin-top:3px}' +
     '#insights-section .gvr-tag{padding:1px 8px;border-radius:99px;border:1px solid #e0a43a;color:#e0a43a;font-size:10.5px;font-weight:700}' +
     '#insights-section .gvr-score{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;min-width:76px}' +

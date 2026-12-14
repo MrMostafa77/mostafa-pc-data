@@ -1503,12 +1503,17 @@
   function scoreRound(n){return Math.round(n*2)/2;}
   function gameScores(id){const s=scoresLoad()[String(id)]; return (s&&typeof s==='object')?s:{};}
   // sc -> {count,sum,avg5,rating10} or null when nothing is rated
+  // Total (out of 10) = average of the 7 normal aspects x 2, PLUS the Inspire number added in full (not averaged), capped at 10.
+  // Inspire alone (no other aspect rated) gives no total.
+  const SCORE_BONUS='Inspire';
   function scoreTotals(sc){
-    const vals=SCORE_CRITERIA.map(c=>sc&&sc[c]).filter(v=>typeof v==='number'&&Number.isFinite(v));
+    const vals=SCORE_CRITERIA.filter(c=>c!==SCORE_BONUS).map(c=>sc&&sc[c]).filter(v=>typeof v==='number'&&Number.isFinite(v));
     if(!vals.length) return null;
     const sum=vals.reduce((a,b)=>a+b,0), avg5=sum/vals.length;
-    return {count:vals.length,sum,avg5,rating10:Math.min(10,Math.max(1,Math.round(avg5*2*10)/10))};
+    const bonus=(sc&&typeof sc[SCORE_BONUS]==='number'&&Number.isFinite(sc[SCORE_BONUS]))?sc[SCORE_BONUS]:0;
+    return {count:vals.length,sum,avg5,bonus,base10:avg5*2,rating10:Math.min(10,Math.max(1,Math.round((avg5*2+bonus)*10)/10))};
   }
+  function scoreBreakdown(t){ return t?'('+fmtScore(t.base10)+(t.bonus?' + '+fmtScore(t.bonus)+' Inspire':'')+')':''; }
   function scoresSave(id,sc){
     const d=scoresLoad(), clean={};
     SCORE_CRITERIA.forEach(c=>{if(typeof sc[c]==='number'&&Number.isFinite(sc[c]))clean[c]=sc[c];});
@@ -1583,9 +1588,9 @@
     } else if(mode==='rating'){
       const n=numericGameRating(g), sc0=gameScores(d.id), t0=scoreTotals(sc0);
       body.innerHTML=quick+`<div class="game-tool-section"><div class="game-tool-section-title">Edit Game Rating (1-10)</div>
-        <p class="tool-hint">Score each aspect out of 5. The total fills the final rating automatically.</p>
+        <p class="tool-hint">Score each aspect out of 5. The total fills the final rating automatically. Inspire is added in full to the total (max 10).</p>
         <div class="score-grid">${SCORE_CRITERIA.map(c=>`<label class="score-cell"><span>${c}</span><input class="tool-input score-input" data-crit="${c}" type="number" inputmode="decimal" min="0" max="5" step="0.5" placeholder="0 - 5" value="${sc0[c]!=null?sc0[c]:''}"></label>`).join('')}</div>
-        <div class="score-total">Total <b id="score-total-out">${t0?fmtScore(t0.rating10):'—'}</b> / 10 <small id="score-sum-out">${t0?'('+fmtScore(t0.sum)+' / '+(t0.count*5)+')':''}</small></div>
+        <div class="score-total">Total <b id="score-total-out">${t0?fmtScore(t0.rating10):'—'}</b> / 10 <small id="score-sum-out">${scoreBreakdown(t0)}</small></div>
         <label class="tool-label">Final rating (1-10)</label><input id="tool-rating-input" class="tool-input" type="number" inputmode="decimal" min="1" max="10" step="0.1" value="${n!=null?n:''}" placeholder="1 - 10">
         <button type="button" class="tool-save-btn" id="tool-rating-save">💾 Save Rating</button>
       </div>`;
@@ -1614,7 +1619,7 @@
     const updTotal=setRating=>{
       const t=scoreTotals(readCrit()), out=body.querySelector('#score-total-out'), sumEl=body.querySelector('#score-sum-out'), ri=body.querySelector('#tool-rating-input');
       if(out) out.textContent=t?fmtScore(t.rating10):'—';
-      if(sumEl) sumEl.textContent=t?'('+fmtScore(t.sum)+' / '+(t.count*5)+')':'';
+      if(sumEl) sumEl.textContent=scoreBreakdown(t);
       if(setRating && t && ri) ri.value=t.rating10;
     };
     critInputs.forEach(i=>i.addEventListener('input',()=>updTotal(true)));
