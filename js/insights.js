@@ -57,7 +57,7 @@
     allGames: ['games in this year', 'ألعاب في هذه السنة'],
     checkHint: ['Check each game you played. You can collapse or expand any year.', 'ضع علامة أمام كل لعبة لعبتها. يمكنك طي أو فتح أي سنة.'],
     gameRating: ['Game Rating', 'تقييم الألعاب'],
-    ratingSub: ['Every game grouped by release year. Press Edit, score each aspect out of 5, then Save: the Total (out of 10) sets the rating label in the Library and Reports. Pick the Game of the Year with the trophy.', 'كل الألعاب مقسمة حسب سنة الإصدار. اضغط تعديل وقيّم كل جانب من 5 ثم احفظ: المجموع (من 10) يحدد التصنيف في المكتبة والتقارير. اختر لعبة السنة بالكأس.'],
+    ratingSub: ['By default only games you finished at least once in Game Dates are listed, grouped by release year. Press Edit, score each aspect out of 5, then Save: the Total (out of 10) sets the rating label in the Library and Reports. Pick the Game of the Year with the trophy.', 'افتراضيًا تظهر فقط الألعاب التي أنهيتها مرة واحدة على الأقل في تبويب التواريخ، مقسمة حسب سنة الإصدار. اضغط تعديل وقيّم كل جانب من 5 ثم احفظ: المجموع (من 10) يحدد التصنيف في المكتبة والتقارير. اختر لعبة السنة بالكأس.'],
     inspireNote: ['Total = average of the 7 aspects × 2, plus the Inspire number added in full (max 10).', 'المجموع = متوسط الجوانب السبعة × 2، ثم يُضاف رقم Inspire كاملًا (بحد أقصى 10).'],
     inspireTip: ['Added in full to the Total', 'يُضاف كاملًا إلى المجموع'],
     includeNP: ['Include games not played yet', 'تضمين الألعاب التي لم تُلعب بعد'],
@@ -70,8 +70,8 @@
     rated: ['rated', 'مقيّمة'], games: ['games', 'لعبة'],
     search: ['Search a game…', 'ابحث عن لعبة…'],
     sortBy: ['Sort', 'ترتيب'], sDate: ['Release date', 'تاريخ الإصدار'], sName: ['Name', 'الاسم'], sRating: ['Rating', 'التقييم'],
-    includeNC: ['Include Not Completed games', 'تضمين الألعاب غير المكتملة'],
-    notCompleted: ['Not completed', 'غير مكتملة'],
+    includeNC: ['Include Not Completed / Postponed games', 'تضمين الألعاب غير المكتملة / المؤجلة'],
+    notCompleted: ['Not completed', 'غير مكتملة'], playingNow: ['Playing now', 'قيد اللعب'],
     expandAll: ['Expand all', 'فتح الكل'], collapseAll: ['Collapse all', 'طي الكل'],
     edit: ['Edit', 'تعديل'], save: ['Save', 'حفظ'], cancel: ['Cancel', 'إلغاء'],
     editing: ['Editing…', 'وضع التعديل…'], unsaved: ['{n} unsaved change(s)', '{n} تغيير غير محفوظ'],
@@ -347,28 +347,37 @@
       return r && ((r.gameId != null && Number(r.gameId) === Number(g.id)) || (key && norm(r.name) === key));
     });
   }
-  // Same rule as the Library: the LATEST play decides (a postponed latest play = Not Completed).
-  function isNotCompleted(g, rows) {
-    if (!rows.length) return String(g.playingState || '') === 'Not-Completed';
-    var latest = null, lk = '';
+  // Classification comes ONLY from the Game Dates records (not from the start date typed on the game itself):
+  //   done = at least one finished play (valid End Date)             -> listed by default
+  //   nc   = no finished play, but a Postponed / Not-Completed play, or a play still in progress
+  //   np   = no play records at all (never played)
+  // A game with no records at all falls back to its Library state (Done / Not-Completed), else it is "not played".
+  function gameKind(g, rows) {
+    var hasDone = false, hasPost = false, hasOpen = false;
     rows.forEach(function (r) {
-      var k = (validDate(r.end) || validDate(r.start) || '') + '';
-      if (!latest || k >= lk) { latest = r; lk = k; }
+      var e = String(r.end == null ? '' : r.end).trim();
+      if (validDate(e)) hasDone = true;
+      else if (e.toLowerCase() === 'postponed') hasPost = true;
+      else if (r.start) hasOpen = true;
     });
-    return String(latest.end || '').toLowerCase() === 'postponed';
+    if (!rows.length) {
+      var st = String(g.playingState || '');
+      return { kind: st === 'Done' ? 'done' : (st === 'Not-Completed' ? 'nc' : 'np'), playing: false };
+    }
+    if (hasDone) return { kind: 'done', playing: false };
+    if (hasPost) return { kind: 'nc', playing: false };
+    if (hasOpen) return { kind: 'nc', playing: true };
+    return { kind: 'np', playing: false };
   }
-  // Games played at least once (a Game Dates record, or a start date), grouped by release year.
+  // Every game grouped by release year, tagged with its kind (done / nc / np).
   function playedGroups() {
     D = build();
     var map = {}, seen = {};
     D.games.forEach(function (g) {
       var y = releaseYear(g); if (!y) return;
-      var rows = gameRows(g);
-      var st = String(g.playingState || '');
-      var played = rows.length > 0 || !!validDate(g.startDate) || !!validDate(g.endDate) || st === 'Done' || st === 'Not-Completed';
       var key = String(g.id) + '|' + norm(g.name); if (seen[key]) return; seen[key] = 1;
-      g._np = !played;
-      g._nc = played && isNotCompleted(g, rows);
+      var k = gameKind(g, gameRows(g));
+      g._kind = k.kind; g._playing = k.playing;
       (map[y] = map[y] || []).push(g);
     });
     return map;
@@ -421,7 +430,7 @@
     return '<article class="gvr-card ' + (V_CLASS[st.verdict] ? 'v-' + V_CLASS[st.verdict] : '') + (st.total != null ? ' rated' : '') + (isWin ? ' is-winner' : '') + '" data-id="' + esc(id) + '" data-year="' + y + '">' +
       '<div class="gvr-top">' + coverHtml(g) +
         '<div class="gvr-title"><div class="gvr-name" title="' + esc(g.name) + '">' + esc(g.name) + '</div>' +
-          '<div class="gvr-meta"><span>' + esc(g.releaseDate || '') + '</span>' + (g._nc ? '<span class="gvr-tag">' + esc(t('notCompleted')) + '</span>' : '') + (g._np ? '<span class="gvr-tag np">' + esc(t('notPlayed')) + '</span>' : '') + '</div></div>' +
+          '<div class="gvr-meta"><span>' + esc(g.releaseDate || '') + '</span>' + (g._kind === 'nc' ? '<span class="gvr-tag">' + esc(t(g._playing ? 'playingNow' : 'notCompleted')) + '</span>' : '') + (g._kind === 'np' ? '<span class="gvr-tag np">' + esc(t('notPlayed')) + '</span>' : '') + '</div></div>' +
         '<div class="gvr-score"><div class="gvr-total">' + totalCell(st.total) + '</div><div class="gvr-verdict">' + vBadge(st.verdict) + '</div></div>' +
       '</div>' +
       '<div class="gvr-crits">' + crits + '</div>' +
@@ -456,10 +465,9 @@
     rSaved = lj('gameVault_scores_v1', {}); rGoty = lj('gameVault_goty_v1', {});
     var q = norm(rui.q), years = Object.keys(map).map(Number);
     years.sort(function (a, b) { return rui.sort === 'date' && rui.dir === 'asc' ? a - b : b - a; });
-    var shown = 0, rated = 0, ncCount = 0, html = '', first = true;
+    var shown = 0, rated = 0, html = '', first = true;
     years.forEach(function (y) {
-      var all = map[y].filter(function (g) { return (rui.nc || !g._nc) && (rui.np || !g._np); });
-      all.forEach(function (g) { if (g._nc) ncCount++; });
+      var all = map[y].filter(function (g) { return g._kind === 'done' || (g._kind === 'nc' && rui.nc) || (g._kind === 'np' && rui.np); });
       var list = q ? all.filter(function (g) { return norm(g.name).indexOf(q) >= 0; }) : all;
       if (!list.length) return;
       var sorted = sortGames(list);
