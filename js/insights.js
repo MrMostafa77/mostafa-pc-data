@@ -656,6 +656,7 @@
         '<button type="button" class="gvi-report-tab" data-report="play">' + esc(t('playReport')) + '</button>' +
         '<button type="button" class="gvi-report-tab" data-report="best">' + esc(t('bestYear')) + '</button>' +
         '<button type="button" class="gvi-report-tab" data-report="rating">' + esc(t('gameRating')) + '</button>' +
+        '<button type="button" class="gvi-report-tab" data-report="ranking">Ranking</button>' +
       '</div>' +
       '<div class="gvi-report-panel" data-panel="play"><div class="gvi-panel-inner">' +
         '<div class="gvi-panel-title"><h3>' + esc(t('playReport')) + '</h3><p>' + esc(t('playSub')) + '</p></div>' +
@@ -664,7 +665,8 @@
       '</div></div>' +
       '<div class="gvi-report-panel" data-panel="top"><div class="gvi-panel-inner"><div id="gvi-top"></div></div></div>' +
       '<div class="gvi-report-panel" data-panel="best"><div class="gvi-panel-inner"><div id="gvi-best-year"></div></div></div>' +
-      '<div class="gvi-report-panel" data-panel="rating"><div class="gvi-panel-inner"><div id="gvi-rating"></div></div></div>';
+      '<div class="gvi-report-panel" data-panel="rating"><div class="gvi-panel-inner"><div id="gvi-rating"></div></div></div>' +
+      '<div class="gvi-report-panel" data-panel="ranking"><div class="gvi-panel-inner"><div id="gvi-ranking"></div></div></div>';
 
     root.querySelectorAll('.gvi-report-tab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-report') === reportTab);
@@ -692,10 +694,50 @@
     renderTop();
     renderBestYear();
     renderRating();
+    if (reportTab == 'ranking') renderRanking();
+  }
+
+  var rank = { year: 'all', verdict: 'all', dir: 'desc' };
+  var RANK_ORDER = ['Legendary', 'Epic-9', 'NOSTALGIC', 'Great', 'Very-Good', 'Good', 'Not-Bad', 'Bad'];
+  function renderRanking() {
+    var el = root && root.querySelector('#gvi-ranking'); if (!el) return;
+    if (!ratingApi()) { el.innerHTML = '<div class="gvi-empty">' + esc(t('ratingNoApi')) + '</div>'; return; }
+    var ar = L() === 'ar';
+    D = build(); rSaved = lj('gameVault_scores_v1', {});
+    var rated = D.games.map(function (g) {
+      var st = effState(g);
+      return { g: g, v: st.verdict, n: st.total, y: releaseYear(g), pos: RANK_ORDER.indexOf(st.verdict) };
+    }).filter(function (x) { return x.pos >= 0; });
+    var years = [];
+    rated.forEach(function (x) { if (x.y && years.indexOf(x.y) < 0) years.push(x.y); });
+    years.sort(function (a, b) { return b - a; });
+    var list = rated.filter(function (x) {
+      return (rank.year === 'all' || String(x.y) === rank.year) && (rank.verdict === 'all' || x.v === rank.verdict);
+    }).sort(function (a, b) {
+      // tier first, then score out of 10, then name; rank 1 is always the best
+      return a.pos - b.pos || (b.n || 0) - (a.n || 0) || String(a.g.name).localeCompare(String(b.g.name));
+    }).map(function (x, i) { x.rank = i + 1; return x; });
+    if (rank.dir === 'asc') list.reverse();
+    function opt(value, label, cur) { return '<option value="' + esc(value) + '"' + (String(value) === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+    el.innerHTML =
+      '<div class="gvi-tool">' +
+        '<label>' + (ar ? 'سنة الإصدار' : 'Release year') + '<select class="gvi-sel" data-rank="year">' + opt('all', ar ? 'الكل' : 'All', rank.year) + years.map(function (y) { return opt(y, y, rank.year); }).join('') + '</select></label> ' +
+        '<label>' + (ar ? 'التقييم' : 'Rating') + '<select class="gvi-sel" data-rank="verdict">' + opt('all', ar ? 'الكل' : 'All', rank.verdict) + RANK_ORDER.map(function (v) { return opt(v, V_NAMES[v][ar ? 1 : 0], rank.verdict); }).join('') + '</select></label> ' +
+        '<label>' + (ar ? 'الترتيب' : 'Order') + '<select class="gvi-sel" data-rank="dir">' + opt('desc', ar ? 'من الأعلى للأقل' : 'Highest first', rank.dir) + opt('asc', ar ? 'من الأقل للأعلى' : 'Lowest first', rank.dir) + '</select></label>' +
+        ' <b>' + list.length + (ar ? ' لعبة' : ' games') + '</b></div>' +
+      (list.length ? '<div class="gvi-scroll"><table class="gvi-table"><thead><tr><th>#</th><th>' + (ar ? 'اللعبة' : 'Game') + '</th><th>' + (ar ? 'سنة الإصدار' : 'Year') + '</th><th>' + (ar ? 'الدرجة' : 'Score') + '</th><th>' + (ar ? 'التقييم' : 'Rating') + '</th></tr></thead><tbody>' +
+        list.map(function (x) {
+          return '<tr><td>' + x.rank + '</td><td class="gvi-tg"><span class="gvi-name">' + esc(x.g.name) + '</span></td><td>' + (x.y || '—') + '</td><td>' + totalCell(x.n) + '</td><td>' + vBadge(x.v) + '</td></tr>';
+        }).join('') + '</tbody></table></div>'
+        : '<div class="gvi-empty">' + (ar ? 'لا توجد ألعاب بهذا التقييم.' : 'No rated games match.') + '</div>');
+    Array.prototype.forEach.call(el.querySelectorAll('[data-rank]'), function (sel) {
+      sel.onchange = function (e) { e.stopPropagation(); rank[sel.getAttribute('data-rank')] = sel.value; renderRanking(); };
+    });
   }
 
   function renderReportTabs() {
     if (!root) return;
+    if (reportTab === 'ranking') renderRanking();
     root.querySelectorAll('.gvi-report-tab').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-report') === reportTab);
     });
