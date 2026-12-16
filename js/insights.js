@@ -397,6 +397,7 @@
     else if (rDraft[id] && tot) v = api.verdictFromRating(tot.rating10) || '';
     else if (id in rNos) v = api.verdictFromRating(tot ? tot.rating10 : g.rating) || '';
     var n = tot ? tot.rating10 : (g.rating != null && !isNaN(Number(g.rating)) ? Number(g.rating) : null);
+    if (!nos && n != null) v = api.verdictFromRating(n) || '';
     return { sc: sc, tot: tot, total: n, verdict: v, nos: nos };
   }
   function effWinner(y) {
@@ -513,7 +514,7 @@
     var el = root && root.querySelector('#gvi-rating'); if (!el) return;
     var api = ratingApi();
     if (!api) { el.innerHTML = '<div class="gvi-empty">' + esc(t('ratingNoApi')) + '</div>'; return; }
-    var scale = [['Bad', '1–4'], ['Not-Bad', '5'], ['Good', '6'], ['Very-Good', '7'], ['Great', '8'], ['Epic-9', '9'], ['Legendary', '10']].map(function (x) {
+    var scale = [['Bad', '1–5'], ['Not-Bad', '5.1–6.4'], ['Good', '6.5–7.4'], ['Very-Good', '7.5–8.4'], ['Great', '8.5–8.9'], ['Epic-9', '9–9.7'], ['Legendary', '9.8–10']].map(function (x) {
       return '<span class="gvi-v gvi-v-' + V_CLASS[x[0]] + '">' + esc(V_NAMES[x[0]][L() === 'ar' ? 1 : 0]) + ' · ' + dig(x[1]) + '</span>';
     }).join('');
     el.innerHTML =

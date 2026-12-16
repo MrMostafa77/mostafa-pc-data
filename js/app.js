@@ -109,6 +109,8 @@
       if(ov){ Object.assign(g, ov); }
       // legacy "Epic" (was shown as Legendary before the 1-10 scale) is cleared until the game is re-rated
       if(g.verdict==='Epic') g.verdict=null;
+      // the name always follows the current score scale (Nostalgic stays a manual choice)
+      if(g.verdict!=='NOSTALGIC' && g.rating!=null && g.rating!=='' && Number.isFinite(Number(g.rating))) g.verdict=verdictFromRating(g.rating);
     });
   }
   rebuildGamesArray();
@@ -161,10 +163,14 @@
   const VERDICT_ORDER = ['Legendary','Epic-9','NOSTALGIC','Great','Very-Good','Good','Not-Bad','Bad'];
   function verdictFromRating(n){
     n=Number(n); if(!Number.isFinite(n)) return null;
-    if(n>=10) return 'Legendary';
-    const f=Math.floor(Math.max(1,n));
-    if(f<=4) return 'Bad';
-    return {5:'Not-Bad',6:'Good',7:'Very-Good',8:'Great',9:'Epic-9'}[f]||null;
+    n=Math.round(n*10)/10;
+    if(n>=9.8) return 'Legendary';
+    if(n>=9) return 'Epic-9';
+    if(n>=8.5) return 'Great';
+    if(n>=7.5) return 'Very-Good';
+    if(n>=6.5) return 'Good';
+    if(n>=5.1) return 'Not-Bad';
+    return 'Bad';
   }
   const PERSP_LABEL = {'FIRST PERSON':'منظور أول','THIRD PERSON':'منظور ثالث','FIRST&THIRD':'أول وثالث','2D PLATFORMER':'منصات ثنائية الأبعاد','2.5D PLATEFORMER':'منصات 2.5D','3D TOP-DOWN':'علوي ثلاثي الأبعاد'};
   const ARABIC_LABEL = {'Ar':'مدعوم من الشركة','No':'مدعوم كامل معربين','S':'مدعوم جزئي معربين'};
