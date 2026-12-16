@@ -4218,7 +4218,14 @@ if(type==='overview'){
       // Only plays that were actually FINISHED count here: the record itself must have a real
       // End Date (not empty, not "Postponed"), and it is placed in the year it was finished.
       // A replay that is still "Playing Now" (start date only) never appears in this report.
-      const ysFinished=records.filter(r=>r.start && /^\d{4}-\d{2}-\d{2}/.test(String(r.end||'').trim()));
+      // The game itself must also be DONE in the Library (Installed / Not-Completed / Not-Rankable
+      // games are skipped). "Playing Now" is kept so a replay doesn't hide earlier finished plays.
+      const ysGameAllowed=r=>{
+        const g=GAMES.find(x=>r.gameId!=null && Number(x.id)===Number(r.gameId)) || GAMES.find(x=>normDateSearch(x.name)===normDateSearch(r.name));
+        const st=String(g?.playingState||'').trim().toLowerCase();
+        return st==='done' || st==='playing now';
+      };
+      const ysFinished=records.filter(r=>r.start && /^\d{4}-\d{2}-\d{2}/.test(String(r.end||'').trim()) && ysGameAllowed(r));
       const ysYearOf=r=>String(r.end).slice(0,4);
       const recYears=ysFinished.map(r=>Number(ysYearOf(r))).filter(Number.isFinite);
       const firstY=Math.min(2003,...recYears), lastY=Math.max(2026,new Date().getFullYear(),...recYears);
