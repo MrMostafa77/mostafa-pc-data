@@ -4215,18 +4215,10 @@ if(type==='overview'){
       // Years are generated automatically from 2003 up to the newest year found
       // in the data (or the current year), so a new year appears by itself.
       const ysState=(window.__yearSummaryState=window.__yearSummaryState||{year:'all',sort:'date',dir:'asc'});
-      // Only plays that were actually FINISHED count here: the record itself must have a real
-      // End Date (not empty, not "Postponed"), and it is placed in the year it was finished.
-      // A replay that is still "Playing Now" (start date only) never appears in this report.
-      // The game itself must also be DONE in the Library (Installed / Not-Completed / Not-Rankable
-      // games are skipped). "Playing Now" is kept so a replay doesn't hide earlier finished plays.
-      const ysGameAllowed=r=>{
-        const g=GAMES.find(x=>r.gameId!=null && Number(x.id)===Number(r.gameId)) || GAMES.find(x=>normDateSearch(x.name)===normDateSearch(r.name));
-        const st=String(g?.playingState||'').trim().toLowerCase();
-        return st==='done' || st==='playing now';
-      };
-      const ysFinished=records.filter(r=>r.start && /^\d{4}-\d{2}-\d{2}/.test(String(r.end||'').trim()) && ysGameAllowed(r));
-      const ysYearOf=r=>String(r.end).slice(0,4);
+      // Only Game Dates records whose own state is DONE count here, and each one is
+      // placed in the year it was STARTED (January - December).
+      const ysFinished=records.filter(r=>r.start && r.playingState==='Done');
+      const ysYearOf=r=>String(r.start).slice(0,4);
       const recYears=ysFinished.map(r=>Number(ysYearOf(r))).filter(Number.isFinite);
       const firstY=Math.min(2003,...recYears), lastY=Math.max(2026,new Date().getFullYear(),...recYears);
       const map={}; for(let y=firstY;y<=lastY;y++)map[y]={year:String(y),newCount:0,oldCount:0,total:0};
@@ -4241,7 +4233,7 @@ if(type==='overview'){
       const panelsHtml=shownYears.map(x=>{
         const byGame=new Map();
         ysFinished.filter(r=>ysYearOf(r)===x.year).forEach(r=>{
-          const k=gameKey(r), d=String(r.end).slice(0,10), cur=byGame.get(k);
+          const k=gameKey(r), d=String(r.start).slice(0,10), cur=byGame.get(k);
           if(!cur) byGame.set(k,{name:String(r.name||'Unnamed Game'),date:d});
           else if(d<cur.date) cur.date=d;
         });
