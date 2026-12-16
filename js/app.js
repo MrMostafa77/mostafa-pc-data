@@ -2249,14 +2249,9 @@
       }
       if(key==='start' || key==='end'){
         const av=dateSortValue(a[key]),bv=dateSortValue(b[key]);
-        // Same date: the play that happened first stays on top in BOTH directions
-        // (the other date decides, unfinished last; then the order it was added).
-        const tie=()=>{
-          const other=key==='start'?'end':'start';
-          const x=dateSortValue(a[other])??Infinity,y=dateSortValue(b[other])??Infinity;
-          if(x!==y)return x<y?-1:1;
-          return String(a.rid||'').localeCompare(String(b.rid||''),undefined,{numeric:true});
-        };
+        // Same date: follow the order the records were added, in the sort direction,
+        // so with "newest first" the last added game is on top.
+        const tie=()=>String(a.rid||'').localeCompare(String(b.rid||''),undefined,{numeric:true})*dir;
         if(av==null && bv==null)return tie();
         if(av==null)return 1;
         if(bv==null)return -1;
