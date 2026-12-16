@@ -602,7 +602,9 @@
     }).sort((a,b)=>b.total-a.total).slice(0,12);
     const topPlayed=[...seriesRows].sort((a,b)=>b.total-a.total).slice(0,8);
     const nostalgicGames=GAMES.filter(g=>String(g.verdict||'').trim().toLowerCase()==='nostalgic');
-    const epicGames=GAMES.filter(g=>['legendary','epic-9'].includes(String(g.verdict||'').trim().toLowerCase()));
+    const byVerdict=v=>GAMES.filter(g=>String(g.verdict||'').trim().toLowerCase()===v);
+    const legendaryGames=byVerdict('legendary');
+    const epicGames=byVerdict('epic-9');
     const today=new Date(); today.setHours(0,0,0,0);
     const renderEpicCard=g=>{
       const rs=getGamePlayRecords(g.id,g.name).filter(r=>r && (r.start||r.end));
@@ -634,7 +636,10 @@
       </div>
       <div class="dash-grid epic-nostalgic-sections" style="margin-top:18px;grid-template-columns:1fr 1fr;">
         <div class="panel epic-nostalgic-panel"><h3>Nostalgic Games</h3>${nostalgicGames.length?`<div class="epic-game-grid">${nostalgicGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No nostalgic games found.</div>'}</div>
-        <div class="panel epic-nostalgic-panel"><h3>Epic & Legendary Games</h3>${epicGames.length?`<div class="epic-game-grid">${epicGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No epic games found.</div>'}</div>
+        <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+          <div class="panel epic-nostalgic-panel home-legendary-panel"><h3>Legendary Games</h3>${legendaryGames.length?`<div class="epic-game-grid">${legendaryGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No legendary games found.</div>'}</div>
+          <div class="panel epic-nostalgic-panel home-epic-panel"><h3>Epic Games</h3>${epicGames.length?`<div class="epic-game-grid">${epicGames.map(renderEpicCard).join('')}</div>`:'<div class="empty-state">No epic games found.</div>'}</div>
+        </div>
       </div>`;
 
     extra.querySelectorAll('[data-upcoming-slot]').forEach(el=>{

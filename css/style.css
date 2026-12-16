@@ -4191,3 +4191,11 @@ body.light .goty-sc-score{color:#8a5d00;border-color:#d2a72e;background:#fff4cf}
 body.light .goty-sc-chip{background:#eef4fc;border-color:#c9dcf5}
 body.light .goty-sc-chip b{color:#1565d8}
 @media(max-width:480px){.goty-showcase-grid{grid-template-columns:1fr}.goty-sc-img{width:104px;height:144px}}
+
+/* Home: Legendary (gold) and Epic (purple) boxes */
+.panel.home-legendary-panel{border:2px solid #d4af37!important}
+.panel.home-legendary-panel h3{color:#ffd700!important}
+.panel.home-epic-panel{border:2px solid #8b4fd6!important}
+.panel.home-epic-panel h3{color:#c58bff!important}
+body.light .panel.home-legendary-panel h3{color:#8a5d00!important}
+body.light .panel.home-epic-panel h3{color:#7a2fc4!important}
