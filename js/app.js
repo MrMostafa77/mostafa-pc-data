@@ -2249,10 +2249,18 @@
       }
       if(key==='start' || key==='end'){
         const av=dateSortValue(a[key]),bv=dateSortValue(b[key]);
-        if(av==null && bv==null)return 0;
+        // Same date: the play that happened first stays on top in BOTH directions
+        // (the other date decides, unfinished last; then the order it was added).
+        const tie=()=>{
+          const other=key==='start'?'end':'start';
+          const x=dateSortValue(a[other])??Infinity,y=dateSortValue(b[other])??Infinity;
+          if(x!==y)return x<y?-1:1;
+          return String(a.rid||'').localeCompare(String(b.rid||''),undefined,{numeric:true});
+        };
+        if(av==null && bv==null)return tie();
         if(av==null)return 1;
         if(bv==null)return -1;
-        return (av-bv)*dir;
+        return (av-bv)*dir || tie();
       }
       const ak=key==='name'?'name':key;
       return String(a[ak]??'').localeCompare(String(b[ak]??''),undefined,{numeric:true,sensitivity:'base'})*dir;
