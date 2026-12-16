@@ -424,7 +424,7 @@
       var bonus = c === 'Inspire';
       return '<label class="gvr-crit' + (v != null ? ' has' : '') + (bonus ? ' bonus' : '') + '"' + (bonus ? ' title="' + esc(t('inspireTip')) + '"' : '') + '><span class="gvr-crit-l">' + (bonus ? '+ ' : '') + esc(c) + '</span>' +
         (rEdit
-          ? '<input class="gvr-in" type="number" min="0" max="5" step="0.5" inputmode="decimal" placeholder="–" data-crit="' + esc(c) + '" value="' + (v != null ? esc(v) : '') + '">'
+          ? '<input class="gvr-in" type="number" min="0" max="5" step="' + (bonus ? '0.1' : '0.5') + '" inputmode="decimal" placeholder="–" data-crit="' + esc(c) + '" value="' + (v != null ? esc(v) : '') + '">'
           : '<b class="gvr-crit-v">' + (v != null ? esc(dig(v)) : '–') + '</b>') + '</label>';
     }).join('');
     return '<article class="gvr-card ' + (V_CLASS[st.verdict] ? 'v-' + V_CLASS[st.verdict] : '') + (st.total != null ? ' rated' : '') + (isWin ? ' is-winner' : '') + '" data-id="' + esc(id) + '" data-year="' + y + '">' +
@@ -577,10 +577,11 @@
     });
     if (w) w.innerHTML = name ? TROPHY + '<span>' + esc(name) + '</span>' : '';
   }
-  function normScore(raw) {
+  function normScore(raw, crit) {
     if (raw === '' || raw == null) return null;
     var n = Number(raw); if (!isFinite(n)) return null;
-    return Math.round(Math.min(5, Math.max(0, n)) * 2) / 2;
+    var k = crit === 'Inspire' ? 10 : 2; // Inspire keeps .1 steps
+    return Math.round(Math.min(5, Math.max(0, n)) * k) / k;
   }
 
   function onRatingInput(e) {
@@ -588,13 +589,13 @@
     if (el.id === 'gvr-q') { rui.q = el.value; renderRatingList(); return; }
     if (!rEdit || !el.classList || !el.classList.contains('gvr-in')) return;
     var card = el.closest('.gvr-card'), id = card.getAttribute('data-id');
-    (rDraft[id] = rDraft[id] || {})[el.getAttribute('data-crit')] = normScore(el.value);
+    (rDraft[id] = rDraft[id] || {})[el.getAttribute('data-crit')] = normScore(el.value, el.getAttribute('data-crit'));
     refreshCard(card); syncRatingBar();
   }
   function onRatingChange(e) {
     var el = e.target, act = el.getAttribute && el.getAttribute('data-ract');
     if (el.classList && el.classList.contains('gvr-in') && rEdit) {
-      var v = normScore(el.value); el.value = v == null ? '' : v;
+      var v = normScore(el.value, el.getAttribute('data-crit')); el.value = v == null ? '' : v;
       var card = el.closest('.gvr-card'), id = card.getAttribute('data-id');
       (rDraft[id] = rDraft[id] || {})[el.getAttribute('data-crit')] = v;
       refreshCard(card); syncRatingBar(); return;
