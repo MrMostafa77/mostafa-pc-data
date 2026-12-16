@@ -715,8 +715,8 @@
     var list = rated.filter(function (x) {
       return (rank.year === 'all' || String(x.y) === rank.year) && (rank.verdict === 'all' || x.v === rank.verdict);
     }).sort(function (a, b) {
-      // tier first, then score out of 10, then name; rank 1 is always the best
-      return a.pos - b.pos || (b.n || 0) - (a.n || 0) || String(a.g.name).localeCompare(String(b.g.name));
+      // score out of 10 first (tier only breaks ties), then name; rank 1 is always the best
+      return (b.n == null ? -1 : b.n) - (a.n == null ? -1 : a.n) || a.pos - b.pos || String(a.g.name).localeCompare(String(b.g.name));
     }).map(function (x, i) { x.rank = i + 1; return x; });
     if (rank.dir === 'asc') list.reverse();
     function opt(value, label, cur) { return '<option value="' + esc(value) + '"' + (String(value) === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
