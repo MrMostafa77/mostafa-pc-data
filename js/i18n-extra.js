@@ -71,6 +71,7 @@ ar2en: [
 ["مجموعات البيانات","datasets"],["مجموعة بيانات،","dataset,"],["المجموع التقريبي في السحابة","Approximate total in the cloud"],["العدّاد يحسب هذا الجهاز فقط","The counter counts this device only"]
 ],
 en2ar: [
+["Summary","الملخص"],["All years","كل السنين"],["Status","الحالة"],["Reset","إعادة ضبط"],["Done","تم"],["Not Completed","غير مكتملة"],["Game or series name…","اسم اللعبة أو السلسلة…"],["Release date ↑ Oldest first","تاريخ الإصدار ↑ الأقدم أولًا"],["Release date ↓ Newest first","تاريخ الإصدار ↓ الأحدث أولًا"],["Name A → Z","الاسم أ ← ي"],["Name Z → A","الاسم ي ← أ"],["Most played","الأكثر لعبًا"],
 ["Played","تم لعبها"],["Not played","لم تُلعب"],["Left","المتبقي"],["Completion","نسبة الإنجاز"],["Decade","العقد"],["Show","عرض"],["Sort","ترتيب"],["Oldest first","الأقدم أولًا"],["Newest first","الأحدث أولًا"],["Reset filters","إعادة ضبط الفلاتر"],["Released","تاريخ الإصدار"],["Unknown","غير معروف"],["No games match these filters.","مفيش ألعاب مطابقة للفلاتر دي."],["Played = the game has at least one play record in Game Dates.","تم لعبها = اللعبة ليها سجل لعب واحد على الأقل في Game Dates."],
 ["— Choose series —","— اختر سلسلة —"],["— None —","— لا شيء —"],["Remaster/Remake","ريماستر/ريميك"],["Remaster","ريماستر"],["Remake","ريميك"],
 ["Top Series","أكثر السلاسل تكرارًا"],["Top Genres","الأنواع الأكثر تكرارًا"],["Main Character","الشخصية الرئيسية"],["Selected","محدد"],["LED TV","تلفاز ليد"],["LED","ليد"],
@@ -95,6 +96,7 @@ en2ar: [
 ],
 /* عبارات فيها أرقام: [regex إنجليزي, استبدال عربي] و [regex عربي, استبدال إنجليزي] */
 rulesEN2AR: [
+[/^Showing (\d[\d,]*) of (\d[\d,]*) games$/,'عرض $1 من $2 لعبة'],
 [/(\d+:\d+) AM\b/g,'$1 ص'],[/(\d+:\d+) PM\b/g,'$1 م'],
 [/^Example: /,'مثال: '],
 [/(\d[\d,]*) selected/g,'$1 محدد'],[/^Select (?=\S)/,'اختر '],

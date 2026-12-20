@@ -4335,120 +4335,86 @@ if(type==='overview'){
     } else if(type==='series'){
       renderSeriesDirectory(el);
     } else if(type==='games-in-years'){
-      // Games-in-Years (redesigned): every Library game grouped by RELEASE year.
-      // Per year: games released, games I played (at least one Game Dates record)
-      // and games still unplayed. Filters: decade, year, play status, name/series search.
-      const gyState=(window.__gamesInYearsState=window.__gamesInYearsState||{decade:'all',year:'all',status:'all',q:'',sort:'asc'});
+      // Games-in-Years (v3): one flat list of Library games by RELEASE year, with full filters
+      // (year / status / search / sort) and a summary that follows the selected year.
+      // Status per game (from its Game Dates records): Done = at least one Done record,
+      // Not Completed = has play records but none Done, Not played yet = no play records.
+      const gyState=(window.__gyFilters=window.__gyFilters||{year:'all',status:'all',q:'',sort:'date-asc'});
       const gyYearOf=g=>{const y=String(g.releaseDate||g.year||'').slice(0,4);return /^\d{4}$/.test(y)?y:'—';};
-      const gyDecadeOf=y=>y==='—'?'unknown':String(Math.floor(Number(y)/10)*10);
       const gyPct=(n,t)=>!t?0:(n>=t?100:Math.min(99,Math.floor((n/t)*100)));
-      const gyTally=list=>{const played=list.filter(x=>x.plays>0).length;return {total:list.length,played,left:list.length-played};};
-      const gyYearLabel=y=>y==='—'?'Unknown':y;
-      const gyDecadeLabel=d=>d==='unknown'?'Unknown':d+'s';
-      const byYear=new Map();
-      GAMES.forEach(g=>{
-        const y=gyYearOf(g);
-        if(!byYear.has(y)) byYear.set(y,[]);
-        byYear.get(y).push({g,plays:getGamePlayCount(g.id,g.name)});
-      });
-      const allYearKeys=[...byYear.keys()].sort((a,b)=>{
-        if(a==='—') return 1; if(b==='—') return -1;
-        return Number(a)-Number(b);
-      });
-      const openYears=new Set([...el.querySelectorAll('.gy-year[open]')].map(d=>d.dataset.year));
-      if(!allYearKeys.length){ el.innerHTML=empty; }
+      const GY_STATUS=[['done','Done'],['nc','Not Completed'],['np','Not played yet']];
+      const gyLabel=k=>(GY_STATUS.find(s=>s[0]===k)||[,''])[1];
+      const gyStatusOf=g=>{
+        const recs=getGamePlayRecords(g.id,g.name).filter(r=>r&&(r.start||r.end));
+        if(!recs.length) return {key:'np',plays:0};
+        const done=recs.some(r=>derivePlayingState(r.start||null,r.end||null,r.playingState||r.status||'')==='Done');
+        return {key:done?'done':'nc',plays:recs.length};
+      };
+      const items=GAMES.map(g=>Object.assign({g,year:gyYearOf(g)},gyStatusOf(g)));
+      if(!items.length){ el.innerHTML=empty; }
       else{
-        const decades=[...new Set(allYearKeys.map(gyDecadeOf))];
-        if(gyState.decade!=='all' && !decades.includes(gyState.decade)) gyState.decade='all';
-        const scopeYears=allYearKeys.filter(y=>gyState.decade==='all'||gyDecadeOf(y)===gyState.decade);
-        if(gyState.year!=='all' && !scopeYears.includes(gyState.year)) gyState.year='all';
-        const shownKeys=scopeYears.filter(y=>gyState.year==='all'||y===gyState.year);
-        const orderedKeys=shownKeys.slice().sort((a,b)=>{
-          if(a==='—') return 1; if(b==='—') return -1;
-          return gyState.sort==='desc'?Number(b)-Number(a):Number(a)-Number(b);
-        });
-        const scopeList=shownKeys.flatMap(y=>byYear.get(y));
-        const overall=gyTally(scopeList), overallPct=gyPct(overall.played,overall.total);
+        const years=[...new Set(items.map(x=>x.year))].sort((a,b)=>{ if(a==='—')return 1; if(b==='—')return -1; return Number(a)-Number(b); });
+        if(gyState.year!=='all' && !years.includes(gyState.year)) gyState.year='all';
+        const scope=items.filter(x=>gyState.year==='all'||x.year===gyState.year);
+        const cnt={done:0,nc:0,np:0}; scope.forEach(x=>{cnt[x.key]++;});
         const q=String(gyState.q||'').trim().toLowerCase();
-        const filtering=gyState.status!=='all'||!!q;
-        const rowMatch=x=>(gyState.status==='all'||(gyState.status==='played'?x.plays>0:x.plays===0))
-          &&(!q||String(x.g.name||'').toLowerCase().includes(q)||String(x.g.series||'').toLowerCase().includes(q));
-        const isDefault=gyState.decade==='all'&&gyState.year==='all'&&gyState.status==='all'&&!q&&gyState.sort==='asc';
-        const act=on=>on?' active':'';
+        const rows=scope.filter(x=>(gyState.status==='all'||x.key===gyState.status)
+          &&(!q||String(x.g.name||'').toLowerCase().includes(q)||String(x.g.series||'').toLowerCase().includes(q)));
+        const nameCmp=(a,b)=>String(a.g.name||'').localeCompare(String(b.g.name||''),undefined,{sensitivity:'base'});
+        const relOf=x=>String(x.g.releaseDate||x.g.year||'');
+        const sorters={
+          'date-asc':(a,b)=>(!relOf(a)-!relOf(b))||relOf(a).localeCompare(relOf(b))||nameCmp(a,b),
+          'date-desc':(a,b)=>(!relOf(a)-!relOf(b))||relOf(b).localeCompare(relOf(a))||nameCmp(a,b),
+          'name-asc':nameCmp,
+          'name-desc':(a,b)=>nameCmp(b,a),
+          'plays-desc':(a,b)=>b.plays-a.plays||nameCmp(a,b)
+        };
+        rows.sort(sorters[gyState.sort]||sorters['date-asc']);
+        const isDefault=gyState.year==='all'&&gyState.status==='all'&&!q&&gyState.sort==='date-asc';
+        const sel=(a,b)=>a===b?' selected':'';
 
-        const cardsHtml=`<div class="gy-cards">
-          <div class="gy-card"><div class="gy-card-val">${fmt(overall.total)}</div><div class="gy-card-lbl">Total games</div></div>
-          <div class="gy-card gy-card-played"><div class="gy-card-val">${fmt(overall.played)}</div><div class="gy-card-lbl">Played</div></div>
-          <div class="gy-card gy-card-left"><div class="gy-card-val">${fmt(overall.left)}</div><div class="gy-card-lbl">Not played yet</div></div>
-          <div class="gy-card gy-card-pct"><div class="gy-card-val">${overallPct}%</div><div class="gy-card-lbl">Completion</div><div class="gy-bar gy-bar-lg"><i style="width:${overallPct}%"></i></div></div>
-        </div>
-        <div class="gy-note">Played = the game has at least one play record in Game Dates.</div>`;
-
-        const decadeChips=`<button type="button" class="gy-chip inline${act(gyState.decade==='all')}" data-gy-decade="all">All</button>`+
-          decades.map(d=>`<button type="button" class="gy-chip inline${act(gyState.decade===d)}" data-gy-decade="${esc(d)}">${gyDecadeLabel(d)}</button>`).join('');
-        const yearChips=`<button type="button" class="gy-chip inline${act(gyState.year==='all')}" data-gy-year="all">All</button>`+
-          scopeYears.map(y=>{
-            const t=gyTally(byYear.get(y));
-            const cls=t.left===0?' done':(t.played===0?' none':'');
-            return `<button type="button" class="gy-chip${act(gyState.year===y)}${cls}" data-gy-year="${esc(y)}"><span>${esc(gyYearLabel(y))}</span><small>${t.played}/${t.total}</small></button>`;
-          }).join('');
-        const statusChips=[['all','All',overall.total],['played','Played',overall.played],['left','Not played',overall.left]]
-          .map(([k,label,n])=>`<button type="button" class="gy-chip inline${act(gyState.status===k)}" data-gy-status="${k}"><span>${label}</span><small>${fmt(n)}</small></button>`).join('');
+        const yearOpts=`<option value="all"${sel(gyState.year,'all')}>All years (${items.length})</option>`+
+          years.map(y=>`<option value="${esc(y)}"${sel(gyState.year,y)}>${y==='—'?'Unknown':esc(y)} (${items.filter(x=>x.year===y).length})</option>`).join('');
+        const statusOpts=`<option value="all"${sel(gyState.status,'all')}>All</option>`+
+          GY_STATUS.map(([k,l])=>`<option value="${k}"${sel(gyState.status,k)}>${l}</option>`).join('');
+        const sortOpts=[['date-asc','Release date ↑ Oldest first'],['date-desc','Release date ↓ Newest first'],['name-asc','Name A → Z'],['name-desc','Name Z → A'],['plays-desc','Most played']]
+          .map(([k,l])=>`<option value="${k}"${sel(gyState.sort,k)}>${l}</option>`).join('');
 
         const filtersHtml=`<div class="gy-filters">
-          <div class="gy-frow"><span class="gy-flabel">Decade</span><div class="gy-chiprow">${decadeChips}</div></div>
-          <div class="gy-frow"><span class="gy-flabel">Year</span><div class="gy-chiprow">${yearChips}</div></div>
-          <div class="gy-frow"><span class="gy-flabel">Show</span><div class="gy-chiprow">${statusChips}</div>
-            <input type="text" class="gy-search" placeholder="Search game or series…" value="${esc(gyState.q)}" autocomplete="off"></div>
-          <div class="gy-frow"><span class="gy-flabel">Sort</span>
-            <button type="button" class="gy-tool${act(gyState.sort==='asc')}" data-gy-sort="asc">Oldest first</button>
-            <button type="button" class="gy-tool${act(gyState.sort==='desc')}" data-gy-sort="desc">Newest first</button>
-            <span class="gy-tool-gap"></span>
-            <button type="button" class="gy-tool" data-gy-expand>Expand all</button>
-            <button type="button" class="gy-tool" data-gy-collapse>Collapse all</button>
-            ${isDefault?'':'<button type="button" class="gy-tool gy-tool-reset" data-gy-reset>Reset filters</button>'}
-          </div>
+          <label class="gy-field"><span>Year</span><select class="sort-select" data-gy-year>${yearOpts}</select></label>
+          <label class="gy-field"><span>Status</span><select class="sort-select" data-gy-status-sel>${statusOpts}</select></label>
+          <label class="gy-field"><span>Sort</span><select class="sort-select" data-gy-sort>${sortOpts}</select></label>
+          <label class="gy-field gy-field-grow"><span>Search</span><input type="text" class="gy-search" placeholder="Game or series name…" value="${esc(gyState.q)}" autocomplete="off"></label>
+          ${isDefault?'':'<button type="button" class="gy-reset" data-gy-reset>Reset</button>'}
         </div>`;
 
-        const panels=orderedKeys.map(y=>{
-          const list=byYear.get(y).slice().sort((a,b)=>String(a.g.releaseDate||'').localeCompare(String(b.g.releaseDate||''))||String(a.g.name||'').localeCompare(String(b.g.name||''),undefined,{sensitivity:'base'}));
-          const t=gyTally(list), p=gyPct(t.played,t.total);
-          const rows=list.filter(rowMatch);
-          if(filtering && !rows.length) return '';
-          const isOpen=(gyState.year!=='all'||filtering||openYears.has(y))?' open':'';
-          return `<details class="panel gy-year" data-year="${esc(y)}"${isOpen}>
-            <summary>
-              <span class="gy-year-title">${esc(gyYearLabel(y))}</span>
-              <span class="gy-prog"><span class="gy-bar"><i style="width:${p}%"></i></span><span class="gy-pct">${p}%</span></span>
-              <span class="gy-pills">
-                <span class="gy-pill played"><span>Played</span><b>${fmt(t.played)}</b></span>
-                <span class="gy-pill left"><span>Left</span><b>${fmt(t.left)}</b></span>
-                <span class="gy-pill total"><span>Total</span><b>${fmt(t.total)}</b></span>
-              </span>
-              <span class="gy-chev" aria-hidden="true">▾</span>
-            </summary>
-            <div class="gy-list">
-              <div class="gy-head"><span></span><span>Game</span><span>Series</span><span>Released</span><span>Plays</span></div>
-              ${rows.map(({g,plays})=>`<div class="gy-game-row ${plays?'is-played':'is-left'}" data-game-id="${Number(g.id)}" data-game-name="${esc(g.name)}">
-                <span class="gy-state" title="${plays?'Played':'Not played yet'}">${plays?'✓':'–'}</span>
-                <span class="gy-name">${gameNameLink(g.name,'gy-link')}</span>
-                <span class="gy-series" title="${esc(g.series||'')}">${esc(g.series||'—')}</span>
-                <span class="gy-date">${esc(String(g.releaseDate||'').slice(0,10)||'—')}</span>
-                <span class="gy-plays${plays?'':' zero'}">${fmt(plays)}</span>
-              </div>`).join('')}
-            </div>
-          </details>`;
-        }).join('');
+        const tile=(key,label,n,withPct)=>`<button type="button" class="gy-tile ${key}${gyState.status===(key==='all'?'all':key)?' active':''}" data-gy-tile="${key}"><b>${fmt(n)}</b><span>${label}</span>${withPct?`<em>${gyPct(n,scope.length)}%</em>`:''}</button>`;
+        const summaryHtml=`<div class="gy-summary">
+          <div class="gy-sum-head"><span class="gy-sum-title">Summary</span><span class="gy-sum-scope">${gyState.year==='all'?'All years':(gyState.year==='—'?'Unknown':esc(gyState.year))}</span></div>
+          <div class="gy-tiles">${tile('all','Total games',scope.length,false)}${GY_STATUS.map(([k,l])=>tile(k,l,cnt[k],true)).join('')}</div>
+          <div class="gy-stack" role="img" aria-label="Done / Not Completed / Not played yet">${GY_STATUS.map(([k])=>`<i class="${k}" style="width:${scope.length?(cnt[k]/scope.length)*100:0}%"></i>`).join('')}</div>
+        </div>`;
 
-        el.innerHTML=cardsHtml+filtersHtml+(panels||'<div class="gy-empty">No games match these filters.</div>');
+        const bodyHtml=rows.length?rows.map((x,i)=>{
+          const g=x.g;
+          return `<tr data-game-id="${Number(g.id)}" data-game-name="${esc(g.name)}">
+            <td>${i+1}</td>
+            <td>${gameNameLink(g.name,'gy-link')}</td>
+            <td class="gy-series" title="${esc(g.series||'')}">${esc(g.series||'—')}</td>
+            <td class="gy-date">${esc(String(g.releaseDate||g.year||'').slice(0,10)||'—')}</td>
+            <td><span class="gy-badge ${x.key}">${gyLabel(x.key)}</span></td>
+            <td><span class="gy-plays${x.plays?'':' zero'}">${fmt(x.plays)}</span></td>
+          </tr>`;}).join(''):'<tr><td colspan="6" class="gy-empty">No games match these filters.</td></tr>';
 
-        el.querySelectorAll('[data-gy-decade]').forEach(b=>b.addEventListener('click',()=>{gyState.decade=b.dataset.gyDecade;gyState.year='all';renderReport();}));
-        el.querySelectorAll('[data-gy-year]').forEach(b=>b.addEventListener('click',()=>{gyState.year=b.dataset.gyYear;renderReport();}));
-        el.querySelectorAll('[data-gy-status]').forEach(b=>b.addEventListener('click',()=>{gyState.status=b.dataset.gyStatus;renderReport();}));
-        el.querySelectorAll('[data-gy-sort]').forEach(b=>b.addEventListener('click',()=>{gyState.sort=b.dataset.gySort;renderReport();}));
-        el.querySelector('[data-gy-expand]')?.addEventListener('click',()=>el.querySelectorAll('.gy-year').forEach(d=>{d.open=true;}));
-        el.querySelector('[data-gy-collapse]')?.addEventListener('click',()=>el.querySelectorAll('.gy-year').forEach(d=>{d.open=false;}));
-        el.querySelector('[data-gy-reset]')?.addEventListener('click',()=>{Object.assign(gyState,{decade:'all',year:'all',status:'all',q:'',sort:'asc'});renderReport();});
+        el.innerHTML=filtersHtml+summaryHtml+
+          `<div class="gy-count">Showing ${fmt(rows.length)} of ${fmt(scope.length)} games</div>`+
+          `<div class="dt-table-wrap report-table-wrap"><table class="dt-table report-table gy-table"><thead><tr><th>#</th><th>Game</th><th>Series</th><th>Released</th><th>Status</th><th>Plays</th></tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+
+        el.querySelector('[data-gy-year]')?.addEventListener('change',e=>{gyState.year=e.target.value;renderReport();});
+        el.querySelector('[data-gy-status-sel]')?.addEventListener('change',e=>{gyState.status=e.target.value;renderReport();});
+        el.querySelector('[data-gy-sort]')?.addEventListener('change',e=>{gyState.sort=e.target.value;renderReport();});
+        el.querySelectorAll('[data-gy-tile]').forEach(b=>b.addEventListener('click',()=>{gyState.status=b.dataset.gyTile;renderReport();}));
+        el.querySelector('[data-gy-reset]')?.addEventListener('click',()=>{Object.assign(gyState,{year:'all',status:'all',q:'',sort:'date-asc'});renderReport();});
         const gySearch=el.querySelector('.gy-search');
         if(gySearch){
           if(window.__gyKeepFocus){window.__gyKeepFocus=false;gySearch.focus();const n=gySearch.value.length;try{gySearch.setSelectionRange(n,n);}catch(e){}}
