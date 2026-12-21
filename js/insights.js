@@ -708,7 +708,19 @@
   var RK_THRESH = [5.1, 6.5, 7.5, 8.5, 9, 9.8];
   var RANK_ORDER = ['Legendary', 'Epic-9', 'NOSTALGIC', 'Great', 'Very-Good', 'Good', 'Not-Bad', 'Bad'];
   function rkSave() { try { var o = {}; Object.keys(RK_DEF).forEach(function (k) { o[k] = rank[k]; }); LS.setItem(RK_KEY, JSON.stringify(o)); } catch (e) {} }
-  function rkCmp(a, b) { return (b.n == null ? -1 : b.n) - (a.n == null ? -1 : a.n) || a.pos - b.pos || String(a.name).localeCompare(String(b.name)); }
+  /* ترتيب يدوي للألعاب المتعادلة (نفس الدرجة): { gameId: رقم } — الأصغر يظهر أولًا. بيتزامن مع السحابة. */
+  var RK_MANUAL_KEY = 'gameVault_rankManual_v1';
+  var rkManual = lj(RK_MANUAL_KEY, {});
+  function rkMN(x) { return x.n == null ? -1 : Math.round(x.n * 10); }
+  function rkCmp(a, b) {
+    var d = rkMN(b) - rkMN(a) || a.pos - b.pos; if (d) return d;
+    var ma = a.id != null ? rkManual[String(a.id)] : undefined, mb = b.id != null ? rkManual[String(b.id)] : undefined;
+    var ha = typeof ma === 'number', hb = typeof mb === 'number';
+    if (ha && hb && ma !== mb) return ma - mb;
+    if (ha !== hb) return ha ? -1 : 1;
+    return String(a.name).localeCompare(String(b.name));
+  }
+  function rkManualSave() { try { LS.setItem(RK_MANUAL_KEY, JSON.stringify(rkManual)); } catch (e) {} }
 
   // ترتيب كل لعبة وسط كل الألعاب (نفس منطق تبويب Ranking بدون أي فلتر) — بتستخدمه المكتبة
   function globalRanks() {
@@ -717,10 +729,10 @@
       if (!ratingApi()) return out;
       var sd = rDraft, sn = rNos; rDraft = {}; rNos = {};
       try {
-        D = build(); rSaved = lj('gameVault_scores_v1', {});
+        D = build(); rSaved = lj('gameVault_scores_v1', {}); rkManual = lj(RK_MANUAL_KEY, {});
         D.games.map(function (g) {
           var st = effState(g);
-          return { g: g, n: st.total, name: g.name, pos: RANK_ORDER.indexOf(st.verdict) };
+          return { g: g, id: String(g.id), n: st.total, name: g.name, pos: RANK_ORDER.indexOf(st.verdict) };
         }).filter(function (x) { return x.pos >= 0; }).sort(rkCmp).forEach(function (x, i) { if (!(String(x.g.id) in out)) out[String(x.g.id)] = i + 1; });
       } finally { rDraft = sd; rNos = sn; }
     } catch (e) { console.error('Insights rank:', e); }
@@ -746,6 +758,7 @@
       '#insights-section .gvk-d{flex:1 1 90px;min-width:90px;border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:6px 8px;cursor:pointer;background:transparent;color:inherit;font:inherit;text-align:center}' +
       '#insights-section .gvk-d.on{outline:2px solid var(--brass,#c9963f)}#insights-section .gvk-d i{display:block;height:5px;border-radius:3px;background:var(--brass,#c9963f);margin:5px 0 3px;opacity:.8}#insights-section .gvk-d small{display:block;font-size:11.5px;opacity:.8}' +
       '#insights-section .gvk-sum{margin:2px 0 8px;font-size:13px;opacity:.9}#insights-section .gvk-sum b{margin-inline-end:4px}' +
+      '#insights-section .gvk-mv{white-space:nowrap;text-align:center}#insights-section .gvk-mvb{appearance:none;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font-size:12px;line-height:1;width:28px;height:28px;border-radius:7px;cursor:pointer;margin:0 2px}#insights-section .gvk-mvb:hover:not(:disabled){border-color:var(--brass,#c9963f);color:var(--brass,#c9963f)}#insights-section .gvk-mvb:disabled{opacity:.25;cursor:default}' +
       '#insights-section .gvk-name{appearance:none;background:none;border:0;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0;text-align:start}#insights-section .gvk-name:hover{text-decoration:underline}' +
       '#insights-section .gvk-crit{display:flex;gap:3px;flex-wrap:nowrap}#insights-section .gvk-c{min-width:30px;text-align:center;font-size:11px;padding:2px 3px;border-radius:5px;border:1px solid rgba(128,128,128,.3);line-height:1.25}' +
       '#insights-section .gvk-c small{display:block;font-size:9px;opacity:.65}#insights-section .gvk-c.hi{background:rgba(60,180,110,.22)}#insights-section .gvk-c.lo{background:rgba(225,85,85,.22)}#insights-section .gvk-c.na{opacity:.45}' +
@@ -776,7 +789,7 @@
 
   function rkRows() {
     var api = ratingApi();
-    D = build(); rSaved = lj('gameVault_scores_v1', {});
+    D = build(); rSaved = lj('gameVault_scores_v1', {}); rkManual = lj(RK_MANUAL_KEY, {});
     var base = api.criteria.filter(function (c) { return c !== 'Inspire'; });
     var rows = D.games.map(function (g) {
       var st = effState(g), sc = st.sc || {};
@@ -787,9 +800,11 @@
     }).filter(function (x) { return x.pos >= 0; });
     rows.sort(rkCmp);
     var seen = {}; rows = rows.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = 1; return true; });
-    var byScore = {};
+    var byScore = {}, grpCount = {}, grpSeen = {};
+    rows.forEach(function (x) { if (x.n != null) { var gk = rkMN(x) + '|' + x.pos; grpCount[gk] = (grpCount[gk] || 0) + 1; } });
     rows.forEach(function (x, i) {
       x.rank = i + 1;
+      if (x.n != null) { var gk = rkMN(x) + '|' + x.pos; x.gKey = gk; x.gN = grpCount[gk]; x.gI = grpSeen[gk] || 0; grpSeen[gk] = x.gI + 1; }
       if (x.n != null) { var k = String(Math.round(x.n * 10)); byScore[k] = (byScore[k] || 0) + 1; }
     });
     rows.forEach(function (x) {
@@ -843,6 +858,22 @@
     return list;
   }
 
+  // تحريك لعبة لأعلى/لأسفل وسط الألعاب اللي ليها نفس الدرجة بالظبط
+  function rkMove(id, dir, el) {
+    var all = el._all || [], me = null;
+    all.forEach(function (x) { if (x.id === id) me = x; });
+    if (!me || !me.gKey || me.gN < 2) return;
+    var grp = all.filter(function (x) { return x.gKey === me.gKey; });
+    var i = grp.indexOf(me), j = i + dir;
+    if (i < 0 || j < 0 || j >= grp.length) return;
+    var t = grp[i]; grp[i] = grp[j]; grp[j] = t;
+    rkManual = lj(RK_MANUAL_KEY, {});
+    grp.forEach(function (x, k) { rkManual[x.id] = k; });
+    rkManualSave();
+    el._all = rkRows();
+    renderRankBody(el);
+  }
+
   function rkOpt(value, label, cur) { return '<option value="' + esc(value) + '"' + (String(value) === String(cur) ? ' selected' : '') + '>' + esc(label) + '</option>'; }
 
   function rkEditor(x, ar, all) {
@@ -874,7 +905,7 @@
     var nos = nosBox ? nosBox.checked : me.nos;
     var n = tot ? tot.rating10 : me.n;
     var v = nos ? 'NOSTALGIC' : (api.verdictFromRating(n) || me.v);
-    var item = { n: n, pos: RANK_ORDER.indexOf(v), name: me.name }, newRank = 1;
+    var item = { id: id, n: n, pos: RANK_ORDER.indexOf(v), name: me.name }, newRank = 1;
     all.forEach(function (o) { if (o.id !== id && rkCmp(o, item) < 0) newRank++; });
     var diff = me.rank - newRank, arrow = diff > 0 ? '▲ ' + dig(diff) : (diff < 0 ? '▼ ' + dig(-diff) : '＝');
     span.innerHTML = (ar ? 'الدرجة: ' : 'Score: ') + '<b>' + esc(n == null ? '—' : fmtN(n)) + '</b> ' + vBadge(v) +
@@ -975,15 +1006,22 @@
       else if (x.partial) fl += '<span class="gvk-fl w">' + dig(x.cnt) + '/' + dig(x.baseN) + '</span>';
       if (x.goty) fl += '<span class="gvk-fl">GOTY</span>';
       var picked = rkSel.indexOf(x.id) >= 0;
-      var row = '<tr data-id="' + esc(x.id) + '"><td><input type="checkbox" class="gvk-pick" data-rk-pick="' + esc(x.id) + '"' + (picked ? ' checked' : '') + ' title="' + esc(ar ? 'أضف للمقارنة' : 'Add to compare') + '"></td><td>' + dig(x.rank) + '</td><td class="gvi-tg"><button type="button" class="gvk-name" data-rk-open="' + esc(x.id) + '" title="' + esc(ar ? 'اضغط لإعادة التقييم' : 'Click to re-rate') + '">' + esc(x.name) + '</button></td><td>' + (x.y || '—') + '</td><td>' + esc(x.genre || '—') + '</td><td>' + totalCell(x.n) + '</td><td>' + vBadge(x.v) + '</td><td><div class="gvk-crit">' + chips + '</div></td><td>' + (fl || '') + '</td><td>' + (x.plays ? dig(x.plays) + '×' + (x.last ? ' · ' + esc(x.last) : '') : '—') + '</td></tr>';
-      return row + (rkExp[x.id] ? rkEditor(x, ar, all).replace('colspan="8"', 'colspan="10"') : '');
+      var mv = '<td class="gvk-mv">';
+      if (x.gN > 1) {
+        mv += '<button type="button" class="gvk-mvb" data-rk-move="' + esc(x.id) + '" data-dir="-1"' + (x.gI === 0 ? ' disabled' : '') + ' title="' + esc(ar ? 'ارفع اللعبة (وسط المتعادلين)' : 'Move up (among tied games)') + '">▲</button>' +
+          '<button type="button" class="gvk-mvb" data-rk-move="' + esc(x.id) + '" data-dir="1"' + (x.gI === x.gN - 1 ? ' disabled' : '') + ' title="' + esc(ar ? 'نزّل اللعبة (وسط المتعادلين)' : 'Move down (among tied games)') + '">▼</button>';
+      }
+      mv += '</td>';
+      var row = '<tr data-id="' + esc(x.id) + '"><td><input type="checkbox" class="gvk-pick" data-rk-pick="' + esc(x.id) + '"' + (picked ? ' checked' : '') + ' title="' + esc(ar ? 'أضف للمقارنة' : 'Add to compare') + '"></td><td>' + dig(x.rank) + '</td><td class="gvi-tg"><button type="button" class="gvk-name" data-rk-open="' + esc(x.id) + '" title="' + esc(ar ? 'اضغط لإعادة التقييم' : 'Click to re-rate') + '">' + esc(x.name) + '</button></td><td>' + (x.y || '—') + '</td><td>' + esc(x.genre || '—') + '</td><td>' + totalCell(x.n) + '</td><td>' + vBadge(x.v) + '</td><td><div class="gvk-crit">' + chips + '</div></td><td>' + (fl || '') + '</td><td>' + (x.plays ? dig(x.plays) + '×' + (x.last ? ' · ' + esc(x.last) : '') : '—') + '</td>' + mv + '</tr>';
+      return row + (rkExp[x.id] ? rkEditor(x, ar, all).replace('colspan="8"', 'colspan="11"') : '');
     }).join('');
     var host = el.querySelector('#gvk-body');
     host.innerHTML = rkCompare(all, ar) +
       '<div class="gvk-sum"><b>' + dig(list.length) + (ar ? ' لعبة' : ' games') + '</b>' +
       (avg != null ? (ar ? ' · المتوسط ' : ' · Avg ') + dig(Math.round(avg * 10) / 10) + (ar ? ' · الوسيط ' : ' · Median ') + dig(Math.round(med * 10) / 10) : '') +
-      ' <span style="opacity:.65">' + (ar ? '(# = الترتيب بين كل الألعاب)' : '(# = rank among all games)') + '</span></div>' +
-      (list.length ? '<div class="gvi-scroll"><table class="gvi-table"><thead><tr><th>' + (ar ? 'قارن' : 'Cmp') + '</th><th>#</th><th>' + (ar ? 'اللعبة' : 'Game') + '</th><th>' + (ar ? 'السنة' : 'Year') + '</th><th>' + (ar ? 'النوع' : 'Genre') + '</th><th>' + (ar ? 'الدرجة' : 'Score') + '</th><th>' + (ar ? 'التقييم' : 'Rating') + '</th><th>' + (ar ? 'المعايير (من 5)' : 'Criteria (of 5)') + '</th><th>' + (ar ? 'تنبيهات' : 'Flags') + '</th><th>' + (ar ? 'اللعب' : 'Plays') + '</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+      ' <span style="opacity:.65">' + (ar ? '(# = الترتيب بين كل الألعاب — الأسهم ▲▼ لترتيب الألعاب المتعادلة يدويًا)' : '(# = rank among all games — use ▲▼ to order tied games manually)') + '</span>' +
+      (Object.keys(rkManual).length ? ' <button type="button" class="gvk-btn" data-rk-clearmanual style="padding:2px 8px;font-size:12px">' + (ar ? 'مسح الترتيب اليدوي' : 'Clear manual order') + '</button>' : '') + '</div>' +
+      (list.length ? '<div class="gvi-scroll"><table class="gvi-table"><thead><tr><th>' + (ar ? 'قارن' : 'Cmp') + '</th><th>#</th><th>' + (ar ? 'اللعبة' : 'Game') + '</th><th>' + (ar ? 'السنة' : 'Year') + '</th><th>' + (ar ? 'النوع' : 'Genre') + '</th><th>' + (ar ? 'الدرجة' : 'Score') + '</th><th>' + (ar ? 'التقييم' : 'Rating') + '</th><th>' + (ar ? 'المعايير (من 5)' : 'Criteria (of 5)') + '</th><th>' + (ar ? 'تنبيهات' : 'Flags') + '</th><th>' + (ar ? 'اللعب' : 'Plays') + '</th><th>' + (ar ? 'تحريك' : 'Move') + '</th></tr></thead><tbody>' + body + '</tbody></table></div>'
         : '<div class="gvi-empty">' + (ar ? 'لا توجد ألعاب مطابقة للفلاتر.' : 'No games match the filters.') + '</div>');
     Array.prototype.forEach.call(host.querySelectorAll('.gvk-edit'), function (tr) { rkPreview(tr.getAttribute('data-edit'), el); });
   }
@@ -1047,6 +1085,8 @@
     });
     el.addEventListener('click', function (e) {
       var b;
+      if ((b = e.target.closest('[data-rk-move]'))) { if (!b.disabled) rkMove(b.getAttribute('data-rk-move'), Number(b.getAttribute('data-dir')), el); return; }
+      if (e.target.closest('[data-rk-clearmanual]')) { rkManual = {}; rkManualSave(); el._all = rkRows(); renderRankBody(el); return; }
       if ((b = e.target.closest('[data-rk-unpick]'))) { var u = rkSel.indexOf(b.getAttribute('data-rk-unpick')); if (u >= 0) rkSel.splice(u, 1); renderRankBody(el); return; }
       if (e.target.closest('[data-rk-clearcmp]')) { rkSel = []; renderRankBody(el); return; }
       if ((b = e.target.closest('[data-rk-tier]'))) { var v = b.getAttribute('data-rk-tier'); rank.verdict = rank.verdict === v ? 'all' : v; rkSave(); renderRanking(); return; }
