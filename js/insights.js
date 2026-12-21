@@ -699,8 +699,16 @@
     if (reportTab == 'ranking') renderRanking();
   }
 
-  var rank = { year: 'all', verdict: 'all', dir: 'desc' };
+  /* ============ Ranking: فلاتر ذكية + إعادة تقييم سريعة ============ */
+  var RK_KEY = 'gameVault_rankFilters_v1';
+  var RK_DEF = { year: 'all', verdict: 'all', genre: 'all', min: '', max: '', flag: 'all', sort: 'score', dir: 'desc' };
+  var rank = Object.assign({}, RK_DEF, lj(RK_KEY, {}), { q: '' });
+  var rkExp = {}, rkDraft = {}, rkNos = {}, rkMsg = '';
+  var RK_THRESH = [5.1, 6.5, 7.5, 8.5, 9, 9.8];
   var RANK_ORDER = ['Legendary', 'Epic-9', 'NOSTALGIC', 'Great', 'Very-Good', 'Good', 'Not-Bad', 'Bad'];
+  function rkSave() { try { var o = {}; Object.keys(RK_DEF).forEach(function (k) { o[k] = rank[k]; }); LS.setItem(RK_KEY, JSON.stringify(o)); } catch (e) {} }
+  function rkCmp(a, b) { return (b.n == null ? -1 : b.n) - (a.n == null ? -1 : a.n) || a.pos - b.pos || String(a.name).localeCompare(String(b.name)); }
+
   // ترتيب كل لعبة وسط كل الألعاب (نفس منطق تبويب Ranking بدون أي فلتر) — بتستخدمه المكتبة
   function globalRanks() {
     var out = {};
@@ -711,49 +719,254 @@
         D = build(); rSaved = lj('gameVault_scores_v1', {});
         D.games.map(function (g) {
           var st = effState(g);
-          return { g: g, n: st.total, pos: RANK_ORDER.indexOf(st.verdict) };
-        }).filter(function (x) { return x.pos >= 0; }).sort(function (a, b) {
-          return (b.n == null ? -1 : b.n) - (a.n == null ? -1 : a.n) || a.pos - b.pos || String(a.g.name).localeCompare(String(b.g.name));
-        }).forEach(function (x, i) { if (!(String(x.g.id) in out)) out[String(x.g.id)] = i + 1; });
+          return { g: g, n: st.total, name: g.name, pos: RANK_ORDER.indexOf(st.verdict) };
+        }).filter(function (x) { return x.pos >= 0; }).sort(rkCmp).forEach(function (x, i) { if (!(String(x.g.id) in out)) out[String(x.g.id)] = i + 1; });
       } finally { rDraft = sd; rNos = sn; }
     } catch (e) { console.error('Insights rank:', e); }
     return out;
   }
   window.GameVaultRank = { all: globalRanks };
 
+  function rkCss() {
+    if (document.getElementById('gvi-rank-css')) return;
+    var s = document.createElement('style'); s.id = 'gvi-rank-css';
+    s.textContent =
+      '#insights-section .gvk-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;padding:12px;border:1px solid rgba(128,128,128,.28);border-radius:12px;margin:6px 0 10px}' +
+      '#insights-section .gvk-bar label{display:flex;flex-direction:column;gap:3px;font-size:12px;opacity:.9}' +
+      '#insights-section .gvk-bar input[type=text],#insights-section .gvk-bar input[type=number]{padding:6px 9px;border-radius:8px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit;font-size:13px}' +
+      '#insights-section .gvk-bar input[type=number]{width:74px}#insights-section .gvk-bar input[type=text]{width:190px}' +
+      '#insights-section .gvk-bar .gvi-sel{margin:0}' +
+      '#insights-section .gvk-btn{appearance:none;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;cursor:pointer}' +
+      '#insights-section .gvk-btn:hover{border-color:var(--brass,#c9963f)}#insights-section .gvk-btn.pri{background:var(--brass,#c9963f);color:#111;border-color:transparent;font-weight:700}' +
+      '#insights-section .gvk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}' +
+      '#insights-section .gvk-chip{appearance:none;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit;font-size:12.5px;padding:5px 11px;border-radius:999px;cursor:pointer}' +
+      '#insights-section .gvk-chip b{margin-inline-start:5px;opacity:.75}#insights-section .gvk-chip.on{background:var(--brass,#c9963f);color:#111;border-color:transparent}#insights-section .gvk-chip.on b{opacity:1}' +
+      '#insights-section .gvk-dist{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}' +
+      '#insights-section .gvk-d{flex:1 1 90px;min-width:90px;border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:6px 8px;cursor:pointer;background:transparent;color:inherit;font:inherit;text-align:center}' +
+      '#insights-section .gvk-d.on{outline:2px solid var(--brass,#c9963f)}#insights-section .gvk-d i{display:block;height:5px;border-radius:3px;background:var(--brass,#c9963f);margin:5px 0 3px;opacity:.8}#insights-section .gvk-d small{display:block;font-size:11.5px;opacity:.8}' +
+      '#insights-section .gvk-sum{margin:2px 0 8px;font-size:13px;opacity:.9}#insights-section .gvk-sum b{margin-inline-end:4px}' +
+      '#insights-section .gvk-name{appearance:none;background:none;border:0;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0;text-align:start}#insights-section .gvk-name:hover{text-decoration:underline}' +
+      '#insights-section .gvk-crit{display:flex;gap:3px;flex-wrap:nowrap}#insights-section .gvk-c{min-width:30px;text-align:center;font-size:11px;padding:2px 3px;border-radius:5px;border:1px solid rgba(128,128,128,.3);line-height:1.25}' +
+      '#insights-section .gvk-c small{display:block;font-size:9px;opacity:.65}#insights-section .gvk-c.hi{background:rgba(60,180,110,.22)}#insights-section .gvk-c.lo{background:rgba(225,85,85,.22)}#insights-section .gvk-c.na{opacity:.45}' +
+      '#insights-section .gvk-fl{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.4);margin:1px 2px;white-space:nowrap}' +
+      '#insights-section .gvk-fl.w{border-color:rgba(217,130,43,.7);color:#d9822b}#insights-section .gvk-fl.t{border-color:rgba(80,140,230,.7);color:#5a93e6}' +
+      '#insights-section .gvk-edit td{background:rgba(128,128,128,.07);padding:12px}' +
+      '#insights-section .gvk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px}' +
+      '#insights-section .gvk-grid label{display:flex;flex-direction:column;gap:3px;font-size:12px}' +
+      '#insights-section .gvk-grid input{padding:6px 8px;border-radius:8px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit}' +
+      '#insights-section .gvk-prev{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;font-size:13px}#insights-section .gvk-prev b{font-size:15px}' +
+      '#insights-section .gvk-msg{margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid rgba(60,180,110,.6);background:rgba(60,180,110,.12);font-size:13px}';
+    document.head.appendChild(s);
+  }
+
+  function rkRows() {
+    var api = ratingApi();
+    D = build(); rSaved = lj('gameVault_scores_v1', {});
+    var base = api.criteria.filter(function (c) { return c !== 'Inspire'; });
+    var rows = D.games.map(function (g) {
+      var st = effState(g), sc = st.sc || {};
+      var cnt = base.filter(function (c) { return typeof sc[c] === 'number'; }).length;
+      var s = stats(g, D);
+      return { g: g, id: String(g.id), name: g.name, v: st.verdict, n: st.total, nos: st.nos, y: releaseYear(g), pos: RANK_ORDER.indexOf(st.verdict), sc: sc, cnt: cnt, baseN: base.length,
+        genre: g.genre || '', plays: s.count, last: s.last, goty: String(g.goty || '') === 'Y' };
+    }).filter(function (x) { return x.pos >= 0; });
+    rows.sort(rkCmp);
+    var seen = {}; rows = rows.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = 1; return true; });
+    var byScore = {};
+    rows.forEach(function (x, i) {
+      x.rank = i + 1;
+      if (x.n != null) { var k = String(Math.round(x.n * 10)); byScore[k] = (byScore[k] || 0) + 1; }
+    });
+    rows.forEach(function (x) {
+      x.tieN = x.n != null ? byScore[String(Math.round(x.n * 10))] : 0;
+      x.tie = x.tieN > 1;
+      x.border = null;
+      if (x.n != null && !x.nos) {
+        RK_THRESH.forEach(function (th) {
+          var d = Math.round((x.n - th) * 10) / 10;
+          if (d >= -0.2 && d <= 0.2 && !x.border) x.border = { th: th, d: d, v: api.verdictFromRating(th) };
+        });
+      }
+      x.noCrit = x.cnt === 0; x.partial = x.cnt > 0 && x.cnt < x.baseN;
+    });
+    return rows;
+  }
+
+  function rkFilter(rows) {
+    var q = norm(rank.q), mn = rank.min === '' ? null : Number(rank.min), mx = rank.max === '' ? null : Number(rank.max);
+    var list = rows.filter(function (x) {
+      if (q && norm(x.name).indexOf(q) < 0) return false;
+      if (rank.year !== 'all' && String(x.y) !== rank.year) return false;
+      if (rank.verdict !== 'all' && x.v !== rank.verdict) return false;
+      if (rank.genre !== 'all' && x.genre !== rank.genre) return false;
+      if (mn != null && !isNaN(mn) && (x.n == null || x.n < mn)) return false;
+      if (mx != null && !isNaN(mx) && (x.n == null || x.n > mx)) return false;
+      switch (rank.flag) {
+        case 'tie': return x.tie;
+        case 'border': return !!x.border;
+        case 'partial': return x.partial || x.noCrit;
+        case 'nocrit': return x.noCrit;
+        case 'nos': return x.nos;
+        case 'goty': return x.goty;
+        case 'noplay': return x.plays === 0;
+      }
+      return true;
+    });
+    var s = rank.sort, sign = rank.dir === 'asc' ? 1 : -1;
+    list.sort(function (a, b) {
+      var r;
+      if (s === 'name') r = String(a.name).localeCompare(String(b.name)) * (sign === 1 ? 1 : -1);
+      else if (s === 'year') r = ((a.y || 0) - (b.y || 0)) * sign;
+      else if (s === 'plays') r = (a.plays - b.plays) * sign;
+      else if (s === 'last') r = (String(a.last || '') < String(b.last || '') ? -1 : (String(a.last || '') > String(b.last || '') ? 1 : 0)) * sign;
+      else if (s === 'cnt') r = (a.cnt - b.cnt) * sign;
+      else if (s.indexOf('c:') === 0) { var c = s.slice(2); r = ((typeof a.sc[c] === 'number' ? a.sc[c] : -1) - (typeof b.sc[c] === 'number' ? b.sc[c] : -1)) * sign; }
+      else r = 0;
+      return r || rkCmp(a, b);
+    });
+    if (s === 'score' && rank.dir === 'asc') list.reverse();
+    return list;
+  }
+
+  function rkOpt(value, label, cur) { return '<option value="' + esc(value) + '"' + (String(value) === String(cur) ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+
+  function rkEditor(x, ar, all) {
+    var api = ratingApi(), dr = rkDraft[x.id] || {};
+    var cells = api.criteria.map(function (c) {
+      var v = (c in dr) ? dr[c] : (typeof x.sc[c] === 'number' ? x.sc[c] : '');
+      return '<label>' + esc(c) + (c === 'Inspire' ? ' (+)' : '') + '<input type="number" min="0" max="5" step="' + (c === 'Inspire' ? '0.1' : '0.5') + '" inputmode="decimal" data-rk-in="' + esc(c) + '" data-id="' + esc(x.id) + '" value="' + esc(v) + '"></label>';
+    }).join('');
+    var nos = (x.id in rkNos) ? rkNos[x.id] : x.nos;
+    return '<tr class="gvk-edit" data-edit="' + esc(x.id) + '"><td colspan="8"><div class="gvk-grid">' + cells + '</div>' +
+      '<div class="gvk-prev"><label style="flex-direction:row;display:flex;gap:6px;align-items:center"><input type="checkbox" data-rk-nos="' + esc(x.id) + '"' + (nos ? ' checked' : '') + '> ' + (ar ? 'حنين للماضي' : 'Nostalgic') + '</label>' +
+      '<span data-rk-prev="' + esc(x.id) + '"></span>' +
+      '<button type="button" class="gvk-btn pri" data-rk-save="' + esc(x.id) + '">' + (ar ? 'حفظ التقييم' : 'Save rating') + '</button>' +
+      '<button type="button" class="gvk-btn" data-rk-close="' + esc(x.id) + '">' + (ar ? 'إغلاق' : 'Close') + '</button></div></td></tr>';
+  }
+
+  function rkPreview(id, el) {
+    var api = ratingApi(), all = el._all || [], me = null;
+    all.forEach(function (x) { if (x.id === id) me = x; });
+    var span = el.querySelector('[data-rk-prev="' + id + '"]'); if (!me || !span) return;
+    var ar = L() === 'ar', sc = {};
+    Array.prototype.forEach.call(el.querySelectorAll('[data-rk-in][data-id="' + id + '"]'), function (inp) {
+      var c = inp.getAttribute('data-rk-in'), raw = inp.value;
+      if (raw === '' || isNaN(Number(raw))) return;
+      var v = Math.min(5, Math.max(0, Number(raw)));
+      sc[c] = c === 'Inspire' ? Math.round(v * 10) / 10 : Math.round(v * 2) / 2;
+    });
+    var tot = api.totals(sc), nosBox = el.querySelector('[data-rk-nos="' + id + '"]');
+    var nos = nosBox ? nosBox.checked : me.nos;
+    var n = tot ? tot.rating10 : me.n;
+    var v = nos ? 'NOSTALGIC' : (api.verdictFromRating(n) || me.v);
+    var item = { n: n, pos: RANK_ORDER.indexOf(v), name: me.name }, newRank = 1;
+    all.forEach(function (o) { if (o.id !== id && rkCmp(o, item) < 0) newRank++; });
+    var diff = me.rank - newRank, arrow = diff > 0 ? '▲ ' + dig(diff) : (diff < 0 ? '▼ ' + dig(-diff) : '＝');
+    span.innerHTML = (ar ? 'الدرجة: ' : 'Score: ') + '<b>' + esc(n == null ? '—' : fmtN(n)) + '</b> ' + vBadge(v) +
+      ' &nbsp; ' + (ar ? 'الترتيب: ' : 'Rank: ') + '#' + dig(me.rank) + ' → <b>#' + dig(newRank) + '</b> ' + arrow;
+  }
+
+  function rkSaveOne(id, el) {
+    var api = ratingApi(), ar = L() === 'ar', me = null;
+    (el._all || []).forEach(function (x) { if (x.id === id) me = x; });
+    if (!me) return;
+    var scores = {};
+    Array.prototype.forEach.call(el.querySelectorAll('[data-rk-in][data-id="' + id + '"]'), function (inp) {
+      scores[inp.getAttribute('data-rk-in')] = inp.value === '' ? null : Number(inp.value);
+    });
+    var nosBox = el.querySelector('[data-rk-nos="' + id + '"]'), item = { id: id, scores: scores };
+    if (nosBox && nosBox.checked !== !!me.nos) item.nostalgic = nosBox.checked;
+    var res = api.saveMany([item]) || {}, r = res[Number(id)] || {};
+    delete rkDraft[id]; delete rkNos[id]; delete rkExp[id];
+    rkMsg = (ar ? 'تم حفظ «' : 'Saved “') + me.name + (ar ? '» — الدرجة ' : '” — score ') + (me.n == null ? '—' : fmtN(me.n)) + ' → ' + (r.total == null ? '—' : fmtN(r.total));
+    setTimeout(function () { renderRanking(); }, 450);
+  }
+
+  function renderRankBody(el) {
+    var ar = L() === 'ar', api = ratingApi();
+    var all = el._all, list = rkFilter(all);
+    var nums = list.filter(function (x) { return x.n != null; }).map(function (x) { return x.n; }).sort(function (a, b) { return a - b; });
+    var avg = nums.length ? nums.reduce(function (a, b) { return a + b; }, 0) / nums.length : null;
+    var med = nums.length ? (nums.length % 2 ? nums[(nums.length - 1) / 2] : (nums[nums.length / 2 - 1] + nums[nums.length / 2]) / 2) : null;
+    var shortC = { Gameplay: 'Gam', Soundtracks: 'Sou', Graphic: 'Gra', Missions: 'Mis', Story: 'Sto', Performance: 'Per', Characters: 'Cha', Inspire: 'Ins' };
+    var body = list.map(function (x) {
+      var chips = api.criteria.map(function (c) {
+        var v = x.sc[c], has = typeof v === 'number', cls = !has ? ' na' : (v >= 4.5 ? ' hi' : (v <= 2 ? ' lo' : ''));
+        return '<span class="gvk-c' + cls + '" title="' + esc(c) + '">' + (has ? esc(dig(v)) : '·') + '<small>' + esc(shortC[c] || c.slice(0, 3)) + '</small></span>';
+      }).join('');
+      var fl = '';
+      if (x.tie) fl += '<span class="gvk-fl t" title="' + esc(ar ? 'ألعاب لها نفس الدرجة: ' + x.tieN : 'Games with the same score: ' + x.tieN) + '">= ' + dig(x.tieN) + '</span>';
+      if (x.border) fl += '<span class="gvk-fl w" title="' + esc(x.border.d < 0 ? (ar ? 'ينقصها ' + dig(Math.abs(x.border.d)) + ' لتدخل «' : 'Needs ' + Math.abs(x.border.d) + ' more for “') + V_NAMES[x.border.v][ar ? 1 : 0] + (ar ? '»' : '”') : (ar ? 'تتخطى حد «' : 'Just over “') + V_NAMES[x.border.v][ar ? 1 : 0] + (ar ? '» بـ ' + dig(x.border.d) : '” by ' + x.border.d)) + '">' + (ar ? 'على الحافة' : 'Edge') + '</span>';
+      if (x.noCrit) fl += '<span class="gvk-fl w">' + (ar ? 'بدون معايير' : 'No criteria') + '</span>';
+      else if (x.partial) fl += '<span class="gvk-fl w">' + dig(x.cnt) + '/' + dig(x.baseN) + '</span>';
+      if (x.goty) fl += '<span class="gvk-fl">GOTY</span>';
+      var row = '<tr data-id="' + esc(x.id) + '"><td>' + dig(x.rank) + '</td><td class="gvi-tg"><button type="button" class="gvk-name" data-rk-open="' + esc(x.id) + '" title="' + esc(ar ? 'اضغط لإعادة التقييم' : 'Click to re-rate') + '">' + esc(x.name) + '</button></td><td>' + (x.y || '—') + '</td><td>' + esc(x.genre || '—') + '</td><td>' + totalCell(x.n) + '</td><td>' + vBadge(x.v) + '</td><td><div class="gvk-crit">' + chips + '</div></td><td>' + (fl || '') + '</td><td>' + (x.plays ? dig(x.plays) + '×' + (x.last ? ' · ' + esc(x.last) : '') : '—') + '</td></tr>';
+      return row + (rkExp[x.id] ? rkEditor(x, ar, all).replace('colspan="8"', 'colspan="9"') : '');
+    }).join('');
+    var host = el.querySelector('#gvk-body');
+    host.innerHTML =
+      '<div class="gvk-sum"><b>' + dig(list.length) + (ar ? ' لعبة' : ' games') + '</b>' +
+      (avg != null ? (ar ? ' · المتوسط ' : ' · Avg ') + dig(Math.round(avg * 10) / 10) + (ar ? ' · الوسيط ' : ' · Median ') + dig(Math.round(med * 10) / 10) : '') +
+      ' <span style="opacity:.65">' + (ar ? '(# = الترتيب بين كل الألعاب)' : '(# = rank among all games)') + '</span></div>' +
+      (list.length ? '<div class="gvi-scroll"><table class="gvi-table"><thead><tr><th>#</th><th>' + (ar ? 'اللعبة' : 'Game') + '</th><th>' + (ar ? 'السنة' : 'Year') + '</th><th>' + (ar ? 'النوع' : 'Genre') + '</th><th>' + (ar ? 'الدرجة' : 'Score') + '</th><th>' + (ar ? 'التقييم' : 'Rating') + '</th><th>' + (ar ? 'المعايير (من 5)' : 'Criteria (of 5)') + '</th><th>' + (ar ? 'تنبيهات' : 'Flags') + '</th><th>' + (ar ? 'اللعب' : 'Plays') + '</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+        : '<div class="gvi-empty">' + (ar ? 'لا توجد ألعاب مطابقة للفلاتر.' : 'No games match the filters.') + '</div>');
+    Array.prototype.forEach.call(host.querySelectorAll('.gvk-edit'), function (tr) { rkPreview(tr.getAttribute('data-edit'), el); });
+  }
+
   function renderRanking() {
     var el = root && root.querySelector('#gvi-ranking'); if (!el) return;
     if (!ratingApi()) { el.innerHTML = '<div class="gvi-empty">' + esc(t('ratingNoApi')) + '</div>'; return; }
-    var ar = L() === 'ar';
-    D = build(); rSaved = lj('gameVault_scores_v1', {});
-    var rated = D.games.map(function (g) {
-      var st = effState(g);
-      return { g: g, v: st.verdict, n: st.total, y: releaseYear(g), pos: RANK_ORDER.indexOf(st.verdict) };
-    }).filter(function (x) { return x.pos >= 0; });
-    var years = [];
-    rated.forEach(function (x) { if (x.y && years.indexOf(x.y) < 0) years.push(x.y); });
-    years.sort(function (a, b) { return b - a; });
-    var list = rated.filter(function (x) {
-      return (rank.year === 'all' || String(x.y) === rank.year) && (rank.verdict === 'all' || x.v === rank.verdict);
-    }).sort(function (a, b) {
-      // score out of 10 first (tier only breaks ties), then name; rank 1 is always the best
-      return (b.n == null ? -1 : b.n) - (a.n == null ? -1 : a.n) || a.pos - b.pos || String(a.g.name).localeCompare(String(b.g.name));
-    }).map(function (x, i) { x.rank = i + 1; return x; });
-    if (rank.dir === 'asc') list.reverse();
-    function opt(value, label, cur) { return '<option value="' + esc(value) + '"' + (String(value) === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+    rkCss();
+    var ar = L() === 'ar', api = ratingApi(), all = rkRows();
+    el._all = all;
+    var years = [], genres = [];
+    all.forEach(function (x) { if (x.y && years.indexOf(x.y) < 0) years.push(x.y); if (x.genre && genres.indexOf(x.genre) < 0) genres.push(x.genre); });
+    years.sort(function (a, b) { return b - a; }); genres.sort();
+    var cnt = { tie: 0, border: 0, partial: 0, nocrit: 0, nos: 0, goty: 0, noplay: 0 };
+    all.forEach(function (x) { if (x.tie) cnt.tie++; if (x.border) cnt.border++; if (x.partial || x.noCrit) cnt.partial++; if (x.noCrit) cnt.nocrit++; if (x.nos) cnt.nos++; if (x.goty) cnt.goty++; if (x.plays === 0) cnt.noplay++; });
+    var chips = [['all', ar ? 'الكل' : 'All', all.length], ['tie', ar ? 'تعادل في الدرجة' : 'Tied scores', cnt.tie], ['border', ar ? 'على حافة تصنيف' : 'On a tier edge', cnt.border],
+      ['partial', ar ? 'تقييم ناقص' : 'Incomplete', cnt.partial], ['nocrit', ar ? 'بدون معايير (درجة فقط)' : 'Score only', cnt.nocrit], ['nos', ar ? 'حنين' : 'Nostalgic', cnt.nos],
+      ['goty', ar ? 'لعبة السنة' : 'GOTY', cnt.goty], ['noplay', ar ? 'بدون سجل لعب' : 'No play log', cnt.noplay]];
+    var tiers = {}; all.forEach(function (x) { tiers[x.v] = (tiers[x.v] || 0) + 1; });
+    var maxT = Math.max.apply(null, RANK_ORDER.map(function (v) { return tiers[v] || 0; }).concat([1]));
+    var sortOpts = [['score', ar ? 'الدرجة' : 'Score'], ['name', ar ? 'الاسم' : 'Name'], ['year', ar ? 'سنة الإصدار' : 'Release year'], ['plays', ar ? 'عدد مرات اللعب' : 'Times played'], ['last', ar ? 'آخر لعب' : 'Last played'], ['cnt', ar ? 'اكتمال المعايير' : 'Criteria completeness']]
+      .concat(api.criteria.map(function (c) { return ['c:' + c, (ar ? 'معيار: ' : 'Criterion: ') + c]; }));
     el.innerHTML =
-      '<div class="gvi-tool">' +
-        '<label>' + (ar ? 'سنة الإصدار' : 'Release year') + '<select class="gvi-sel" data-rank="year">' + opt('all', ar ? 'الكل' : 'All', rank.year) + years.map(function (y) { return opt(y, y, rank.year); }).join('') + '</select></label> ' +
-        '<label>' + (ar ? 'التقييم' : 'Rating') + '<select class="gvi-sel" data-rank="verdict">' + opt('all', ar ? 'الكل' : 'All', rank.verdict) + RANK_ORDER.map(function (v) { return opt(v, V_NAMES[v][ar ? 1 : 0], rank.verdict); }).join('') + '</select></label> ' +
-        '<label>' + (ar ? 'الترتيب' : 'Order') + '<select class="gvi-sel" data-rank="dir">' + opt('desc', ar ? 'من الأعلى للأقل' : 'Highest first', rank.dir) + opt('asc', ar ? 'من الأقل للأعلى' : 'Lowest first', rank.dir) + '</select></label>' +
-        ' <b>' + list.length + (ar ? ' لعبة' : ' games') + '</b></div>' +
-      (list.length ? '<div class="gvi-scroll"><table class="gvi-table"><thead><tr><th>#</th><th>' + (ar ? 'اللعبة' : 'Game') + '</th><th>' + (ar ? 'سنة الإصدار' : 'Year') + '</th><th>' + (ar ? 'الدرجة' : 'Score') + '</th><th>' + (ar ? 'التقييم' : 'Rating') + '</th></tr></thead><tbody>' +
-        list.map(function (x) {
-          return '<tr><td>' + x.rank + '</td><td class="gvi-tg"><span class="gvi-name">' + esc(x.g.name) + '</span></td><td>' + (x.y || '—') + '</td><td>' + totalCell(x.n) + '</td><td>' + vBadge(x.v) + '</td></tr>';
-        }).join('') + '</tbody></table></div>'
-        : '<div class="gvi-empty">' + (ar ? 'لا توجد ألعاب بهذا التقييم.' : 'No rated games match.') + '</div>');
-    Array.prototype.forEach.call(el.querySelectorAll('[data-rank]'), function (sel) {
-      sel.onchange = function (e) { e.stopPropagation(); rank[sel.getAttribute('data-rank')] = sel.value; renderRanking(); };
+      (rkMsg ? '<div class="gvk-msg">' + esc(rkMsg) + '</div>' : '') +
+      '<div class="gvk-dist">' + RANK_ORDER.map(function (v) {
+        var n = tiers[v] || 0;
+        return '<button type="button" class="gvk-d' + (rank.verdict === v ? ' on' : '') + '" data-rk-tier="' + esc(v) + '">' + vBadge(v) + '<i style="width:' + Math.round(n / maxT * 100) + '%"></i><small>' + dig(n) + (ar ? ' لعبة' : '') + '</small></button>';
+      }).join('') + '</div>' +
+      '<div class="gvk-chips">' + chips.map(function (c) { return '<button type="button" class="gvk-chip' + (rank.flag === c[0] ? ' on' : '') + '" data-rk-flag="' + c[0] + '">' + esc(c[1]) + '<b>' + dig(c[2]) + '</b></button>'; }).join('') + '</div>' +
+      '<div class="gvk-bar">' +
+        '<label>' + (ar ? 'بحث' : 'Search') + '<input type="text" data-rk-q value="' + esc(rank.q) + '" placeholder="' + esc(ar ? 'اسم اللعبة…' : 'Game name…') + '"></label>' +
+        '<label>' + (ar ? 'سنة الإصدار' : 'Release year') + '<select class="gvi-sel" data-rank="year">' + rkOpt('all', ar ? 'الكل' : 'All', rank.year) + years.map(function (y) { return rkOpt(y, y, rank.year); }).join('') + '</select></label>' +
+        '<label>' + (ar ? 'التقييم' : 'Rating') + '<select class="gvi-sel" data-rank="verdict">' + rkOpt('all', ar ? 'الكل' : 'All', rank.verdict) + RANK_ORDER.map(function (v) { return rkOpt(v, V_NAMES[v][ar ? 1 : 0], rank.verdict); }).join('') + '</select></label>' +
+        '<label>' + (ar ? 'النوع' : 'Genre') + '<select class="gvi-sel" data-rank="genre">' + rkOpt('all', ar ? 'الكل' : 'All', rank.genre) + genres.map(function (g) { return rkOpt(g, g, rank.genre); }).join('') + '</select></label>' +
+        '<label>' + (ar ? 'الدرجة من' : 'Score from') + '<input type="number" min="0" max="10" step="0.1" data-rank="min" value="' + esc(rank.min) + '"></label>' +
+        '<label>' + (ar ? 'إلى' : 'to') + '<input type="number" min="0" max="10" step="0.1" data-rank="max" value="' + esc(rank.max) + '"></label>' +
+        '<label>' + (ar ? 'ترتيب حسب' : 'Sort by') + '<select class="gvi-sel" data-rank="sort">' + sortOpts.map(function (o) { return rkOpt(o[0], o[1], rank.sort); }).join('') + '</select></label>' +
+        '<label>' + (ar ? 'الاتجاه' : 'Direction') + '<select class="gvi-sel" data-rank="dir">' + rkOpt('desc', ar ? 'من الأعلى للأقل' : 'High → low', rank.dir) + rkOpt('asc', ar ? 'من الأقل للأعلى' : 'Low → high', rank.dir) + '</select></label>' +
+        '<button type="button" class="gvk-btn" data-rk-reset>' + (ar ? 'مسح الفلاتر' : 'Reset') + '</button>' +
+      '</div><div id="gvk-body"></div>';
+    renderRankBody(el);
+    if (el._bound) return; el._bound = true;
+    el.addEventListener('change', function (e) {
+      var s = e.target.closest('[data-rank]'); if (s) { e.stopPropagation(); rank[s.getAttribute('data-rank')] = s.value; if (s.getAttribute('data-rank') === 'sort') rank.dir = s.value === 'name' ? 'asc' : 'desc'; rkSave(); rkMsg = ''; renderRanking(); return; }
+      var n = e.target.closest('[data-rk-nos]'); if (n) { rkNos[n.getAttribute('data-rk-nos')] = n.checked; rkPreview(n.getAttribute('data-rk-nos'), el); }
+    });
+    el.addEventListener('input', function (e) {
+      if (e.target.matches('[data-rk-q]')) { rank.q = e.target.value; renderRankBody(el); return; }
+      var i = e.target.closest('[data-rk-in]'); if (i) { var id = i.getAttribute('data-id'); (rkDraft[id] = rkDraft[id] || {})[i.getAttribute('data-rk-in')] = i.value; rkPreview(id, el); }
+    });
+    el.addEventListener('click', function (e) {
+      var b;
+      if ((b = e.target.closest('[data-rk-tier]'))) { var v = b.getAttribute('data-rk-tier'); rank.verdict = rank.verdict === v ? 'all' : v; rkSave(); renderRanking(); return; }
+      if ((b = e.target.closest('[data-rk-flag]'))) { rank.flag = b.getAttribute('data-rk-flag'); rkSave(); renderRanking(); return; }
+      if (e.target.closest('[data-rk-reset]')) { rank = Object.assign({}, RK_DEF, { q: '' }); rkSave(); rkMsg = ''; renderRanking(); return; }
+      if ((b = e.target.closest('[data-rk-open]'))) { var id = b.getAttribute('data-rk-open'); if (rkExp[id]) delete rkExp[id]; else rkExp[id] = true; renderRankBody(el); return; }
+      if ((b = e.target.closest('[data-rk-close]'))) { var c = b.getAttribute('data-rk-close'); delete rkExp[c]; delete rkDraft[c]; delete rkNos[c]; renderRankBody(el); return; }
+      if ((b = e.target.closest('[data-rk-save]'))) { rkSaveOne(b.getAttribute('data-rk-save'), el); }
     });
   }
 
