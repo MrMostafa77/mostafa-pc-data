@@ -1263,8 +1263,8 @@
   const EDIT_GAME_FIELDS=[
     ['name','اسم اللعبة','text'],['system','System','select'],['series','السلسلة','select'],['genre','النوع','select'],['hdd','الهارد','select'],
     ['developer','الشركة المطوّرة','select'],['mainChar','الشخصية Home','select'],['playingState','Playing State','select'],
-    ['verdict','Final Rating','select'],['rating','Game Rating (1-10)','number'],['perspective','المنظور','select'],['versionType','نوع النسخة','select'],['rem','نوع الإصدار','select'],
-    ['arabic','الدعم العربي','select'],['goty','GOTY','select'],['ledTv','LED TV','select'],['gameVersion','إصدار اللعبة','text'],['gameUpdatedDate','آخر تحديث للعبة','date'],['createdAt','تاريخ الإضافة للمكتبة','date'],
+    ['perspective','المنظور','select'],['versionType','نوع النسخة','select'],['rem','نوع الإصدار','select'],
+    ['arabic','الدعم العربي','select'],['ledTv','LED TV','select'],['gameVersion','إصدار اللعبة','text'],['createdAt','تاريخ الإضافة للمكتبة','date'],
     ['installTime','وقت التثبيت','text'],['releaseDate','تاريخ الإصدار','date'],['sizeGB','الحجم (GB)','number']
   ];
   function editFieldOptions(key,g){
@@ -1465,6 +1465,10 @@
     );
   }
   function getGamePlayCount(gid,name){return getGamePlayRecords(gid,name).length;}
+  // عدد مرات اللعب من تواريخ الألعاب بس اللي حالتها Done (بداية ونهاية، ومش Postponed)
+  function getGameDonePlayCount(gid,name){return getGamePlayRecords(gid,name).filter(r=>r&&derivePlayingState(r.start||null,r.end||null,r.playingState||r.status||'')==='Done').length;}
+  // ترتيب اللعبة وسط كل الألعاب من تبويب Insights > Ranking (بدون أي فلتر)
+  function gvGlobalRanks(){try{const f=window.GameVaultRank&&window.GameVaultRank.all;return f?(f()||{}):{};}catch(e){return {};}}
   function getLatestPlayRecord(gid,name){
     const rows=getGamePlayRecords(gid,name).filter(r=>r && (r.start||r.end));
     if(!rows.length) return null;
@@ -1694,12 +1698,13 @@
     const container = document.getElementById('results-list');
     if(!pageItems.length){container.innerHTML=`<div class="empty-state">لا توجد ألعاب مطابقة لهذا البحث أو الفلاتر المحددة.</div>`;}
     else {
+      const RANKS=gvGlobalRanks();
       container.innerHTML=pageItems.map((g,i)=>{
         const tags=[]; if(g.gameplay)tags.push('طور لعب مميز');if(g.graphic)tags.push('جرافيك مميز');if(g.world)tags.push('عالم مفتوح مميز');if(g.theme)tags.push('أجواء مميزة');if(g.story)tags.push('قصة مميزة');if(g.bugs)tags.push('بها أعطال');
         const isOpen=state.expandedId===g.id; const last=latestPlayDate(g.id,g.name); const libraryState=derivedLibraryPlayingState(g);
         return `<div class="g-row ${isOpen?'open':''}" data-id="${g.id}">
           ${g.verdict?`<span class="g-rating ${verdictBadgeClass(g.verdict)}" title="${esc(tr(VERDICT_LABEL[g.verdict]||g.verdict))}" aria-label="${esc(tr(VERDICT_LABEL[g.verdict]||g.verdict))}"><span class="g-rating-label">${esc(VERDICT_LABEL[g.verdict]||g.verdict)}</span><span class="g-rating-stars">${'★'.repeat({'Bad':1,'Not-Bad':2,'Good':3,'Very-Good':4,'Great':5,'NOSTALGIC':6,'Epic-9':7,'Legendary':8}[g.verdict]||0)}</span>${ratingEmblem(g,'rating-emblem-collapsed')}</span>`:''}
-          <div class="g-row-top"><img class="g-thumb" data-cover-id="${g.id}" loading="lazy" decoding="async" src="${coverSvgDataUri(g)}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt=""><div class="g-idx">${fmt(start+i+1)}</div><div class="g-name">${gameNameLink(g.name, 'library-game-name')}${isNewLibraryGame(g)?` <img class="library-new-badge" src="assets/new-badge.png" alt="New">`:''}${g.series&&g.series!==g.name?`<span class="g-series">${esc(SERIES_LABEL[g.series]||g.series)}</span>`:''}</div><div class="g-badges">${g.genre?`<span class="badge">${esc(g.genre)}</span>`:''}${g.hdd?`<span class="badge hdd">${esc(g.hdd)}</span>`:''}${g.year?`<span class="badge year">${g.year}</span>`:''}${g.sizeGB?`<span class="badge size">${fmt(g.sizeGB,1)} GB</span>`:''}${getGamePlayCount(g.id,g.name)?`<span class="badge play-count-badge">🎮 ${fmt(getGamePlayCount(g.id,g.name))} مرة</span>`:''}${libraryState?`<span class="badge ${stateBadgeClass(libraryState)}">${STATE_LABEL[libraryState]||libraryState}</span>`:''}${g.verdict?`<span class="badge ${verdictBadgeClass(g.verdict)}">${VERDICT_LABEL[g.verdict]||g.verdict}</span>`:''}</div></div>
+          <div class="g-row-top"><img class="g-thumb" data-cover-id="${g.id}" loading="lazy" decoding="async" src="${coverSvgDataUri(g)}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt=""><div class="g-idx">${fmt(start+i+1)}</div><div class="g-name">${gameNameLink(g.name, 'library-game-name')}${isNewLibraryGame(g)?` <img class="library-new-badge" src="assets/new-badge.png" alt="New">`:''}${g.series&&g.series!==g.name?`<span class="g-series">${esc(SERIES_LABEL[g.series]||g.series)}</span>`:''}</div><div class="g-badges">${RANKS[String(g.id)]?`<span class="badge rank-badge" title="${esc(tr('ترتيب اللعبة في Ranking'))}">🏆 #${fmt(RANKS[String(g.id)])}</span>`:''}${g.genre?`<span class="badge">${esc(g.genre)}</span>`:''}${g.hdd?`<span class="badge hdd">${esc(g.hdd)}</span>`:''}${g.year?`<span class="badge year">${g.year}</span>`:''}${g.sizeGB?`<span class="badge size">${fmt(g.sizeGB,1)} GB</span>`:''}${getGamePlayCount(g.id,g.name)?`<span class="badge play-count-badge">🎮 ${fmt(getGamePlayCount(g.id,g.name))} مرة</span>`:''}${libraryState?`<span class="badge ${stateBadgeClass(libraryState)}">${STATE_LABEL[libraryState]||libraryState}</span>`:''}${g.verdict?`<span class="badge ${verdictBadgeClass(g.verdict)}">${VERDICT_LABEL[g.verdict]||g.verdict}</span>`:''}</div></div>
           <div class="g-detail">
             <div class="g-detail-cover"><img class="game-cover-real" data-cover-id="${g.id}" loading="lazy" decoding="async" src="${coverSvgDataUri(g)}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt=""><div class="cover-tools"><label class="icon-btn cover-upload-label" title="${g.cover?tr('تحديث الصورة'):tr('إضافة صورة')}">🖼️<input type="file" accept="image/*" class="cover-upload" data-id="${g.id}" hidden></label>${g.cover?`<button type="button" class="icon-btn cover-remove" data-id="${g.id}" title="${tr('حذف الصورة')}">🗑️</button>`:''}</div></div>
             <div class="g-detail-fields">
@@ -1713,11 +1718,9 @@
               <div><span class="dk">${tr('المنظور')}</span><span class="dv">${esc(PERSP_LABEL[g.perspective]||g.perspective||'—')}</span></div>
               <div><span class="dk">${tr('نوع الإصدار')}</span><span class="dv">${esc(g.rem||'—')}</span></div>
               <div class="last-played-detail"><span class="dk">${tr('آخر تاريخ لعب')}</span><span class="dv last-played-value">${esc(last||'—')}${last&&daysSinceLastPlayed(last)!=null?`<span class="last-played-days" title="${esc(tr('عدد الأيام منذ آخر لعب'))}">${fmt(daysSinceLastPlayed(last))} ${esc(tr('يوم'))}</span>`:''}</span></div>
-              <div><span class="dk">${tr('مدة اللعب (أيام)')}</span><span class="dv">${(()=>{const d=computeDays(g.startDate,g.endDate);return d!=null?fmt(d):'—';})()}</span></div>
-              <div><span class="dk">${tr('الدقة')}</span><span class="dv">${esc(g.resolution||'—')}</span></div>
+              <div><span class="dk">${tr('عدد مرات اللعب')}</span><span class="dv">${fmt(getGameDonePlayCount(g.id,g.name))}</span></div>
               <div><span class="dk">${tr('الدعم العربي')}</span><span class="dv">${esc(ARABIC_LABEL[g.arabic]||g.arabic||'—')}</span></div>
               <div><span class="dk">${tr('إصدار اللعبة')}</span><span class="dv">${esc(g.gameVersion||'—')}</span></div>
-              ${libDateRow('آخر تحديث للعبة',gameUpdatedISO(g))}
               ${libDateRow('تاريخ الإضافة للمكتبة',g.createdAt||g.addedAt||g.dateAdded)}
               ${libDateRow('آخر تعديل في المكتبة',g.editedAt)}
               <div><span class="dk">${tr('اختيار مفضّل')}</span><span class="dv">${g.goty==='Y'?tr('نعم'):tr('لا')}</span></div>
@@ -2994,7 +2997,7 @@ function matchSizes(list,games,minScore){
     'بحث باسم اللعبة، السلسلة، الشركة المطوّرة، أو الشخصية Home...':'Search by game, series, developer, or main character...',
     'ابحث باسم اللعبة...':'Search by game name...','إجمالي الألعاب':'Total Games','ألعاب مكتملة':'Completed','بانتظار اللعب':'Awaiting Play','ألعاب مسجّل لها تواريخ':'Games with Dates',
     'إجمالي أيام اللعب':'Total Play Days','متوسط الأيام لكل لعبة':'Average Days per Game','سجلات اللعب':'Play Records','متوسط الأيام':'Average Days',
-    'اللعبة':'Game','تاريخ البدء':'Start Date','تاريخ الانتهاء':'End Date','المدة (أيام)':'Duration (Days)','نوع الشاشة':'Screen Type','كارت الشاشة':'Graphics Card','الدقة':'Resolution',
+    'اللعبة':'Game','تاريخ البدء':'Start Date','تاريخ الانتهاء':'End Date','المدة (أيام)':'Duration (Days)','نوع الشاشة':'Screen Type','كارت الشاشة':'Graphics Card','الدقة':'Resolution','عدد مرات اللعب':'Play Count','ترتيب اللعبة في Ranking':'Game rank in Ranking',
     'السابق':'Previous','التالي':'Next','عرض الكل':'Show All','الاسم (أ-ي)':'Name (A-Z)','سنة الإصدار (الأحدث أولاً)':'Release Year (Newest)','سنة الإصدار (الأقدم أولاً)':'Release Year (Oldest)','الحجم (الأكبر أولاً)':'Size (Largest)','الحجم (الأصغر أولاً)':'Size (Smallest)',
     'Site Options':'Site Options','التصنيف العمري':'Age Rating','الدعم العربي':'Arabic Support','الدعم العربي':'Arabic Support','شركة التطوير':'Developer','الهارد':'Drive',
     'الأحجام / Sizes':'Sizes','＋ 🎮':'＋ 🎮','آخر تاريخ لعب':'Last Played Date','تحديث بيانات اللعبة':'Edit Game Data','حذف اللعبة بالكامل':'Delete Game Completely','حذف السجل':'Delete Record','رمضان':'Ramadan','الأحجام':'Sizes','أحجام الألعاب':'Game Sizes','بيانات الأحجام محمّلة تلقائيًا من صفحة Sizes في ملف Excel، ويمكن تعديلها من هنا.':'Game sizes are loaded automatically from the Excel data and can be edited here.',
@@ -3005,7 +3008,7 @@ function matchSizes(list,games,minScore){
     'جميع التقارير في مكان واحد، ويتم تحديثها مباشرة من بيانات Library وتواريخ اللعب.':'All reports in one place, updated directly from library data and play dates.',
     'Plays by Year (New / Old / Total)':'Play by Year (New / Old / Total)','Most and Least Played Years':'Most and Least Played Years','Series Completion Rate':'Series Completion Rate','Last 30 Games Played':'Last 30 Games Played',
     'الألعاب المكتملة':'Completed Games','حجم الألعاب المكتملة':'Completed Games Size','ألعاب مكتملة تم لعبها':'Completed Games Played','سجلات اللعب للألعاب المكتملة':'Play Records for Completed Games',
-    'لا توجد بيانات.':'No data.','الشاشات':'Screens','الدقة':'Resolution','كروت الشاشة':'Graphics Cards','إجمالي مرات اللعب':'Total Play Sessions','عدد الألعاب التي تم لعبها':'Games Played','مرات لعب جديدة':'New Play Sessions','مرات لعب قديمة':'Old Play Sessions',
+    'لا توجد بيانات.':'No data.','الشاشات':'Screens','الدقة':'Resolution','عدد مرات اللعب':'Play Count','ترتيب اللعبة في Ranking':'Game rank in Ranking','كروت الشاشة':'Graphics Cards','إجمالي مرات اللعب':'Total Play Sessions','عدد الألعاب التي تم لعبها':'Games Played','مرات لعب جديدة':'New Play Sessions','مرات لعب قديمة':'Old Play Sessions',
     'عدد الألعاب التي لعبت في كل سنة':'Games Played Each Year','أكثر السنوات لعبًا':'Most Played Years','أقل السنوات لعبًا':'Least Played Years','جديدة':'New','قديمة':'Old','الإجمالي':'Total','عدد Series':'Number of Series','ألعاب مكتملة داخل Series':'Completed Games in Series','إجمالي ألعاب Series':'Total Series Games','نسبة إكمال Series':'Series Completion Rate','السلسلة':'Series','المكتمل':'Completed','نسبة الإكمال':'Completion Rate','آخر سجلات اللعب':'Latest Play Records','ألعاب جديدة':'New Games','ألعاب قديمة':'Old Games','اسم اللعبة':'Game Name','التاريخ':'Date','التصنيف':'Type'
 
 ,

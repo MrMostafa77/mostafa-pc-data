@@ -4241,3 +4241,7 @@ body.light .goty-sc-chip b{color:#1565d8}
 .panel.home-epic-panel h3{color:#c58bff!important}
 body.light .panel.home-legendary-panel h3{color:#8a5d00!important}
 body.light .panel.home-epic-panel h3{color:#7a2fc4!important}
+
+/* rank badge (small summary): ترتيب اللعبة من Insights > Ranking */
+.g-badges .badge.rank-badge,.g-row.open .g-badges .badge.rank-badge{color:#f0c55e!important;border-color:#b8892c!important;background:rgba(181,137,44,.14)!important;font-weight:800!important}
+body.light .g-badges .badge.rank-badge,body.light .g-row.open .g-badges .badge.rank-badge{color:#8a5d00!important;background:#fff4cf!important;border-color:#d2a72e!important}

@@ -701,6 +701,26 @@
 
   var rank = { year: 'all', verdict: 'all', dir: 'desc' };
   var RANK_ORDER = ['Legendary', 'Epic-9', 'NOSTALGIC', 'Great', 'Very-Good', 'Good', 'Not-Bad', 'Bad'];
+  // ترتيب كل لعبة وسط كل الألعاب (نفس منطق تبويب Ranking بدون أي فلتر) — بتستخدمه المكتبة
+  function globalRanks() {
+    var out = {};
+    try {
+      if (!ratingApi()) return out;
+      var sd = rDraft, sn = rNos; rDraft = {}; rNos = {};
+      try {
+        D = build(); rSaved = lj('gameVault_scores_v1', {});
+        D.games.map(function (g) {
+          var st = effState(g);
+          return { g: g, n: st.total, pos: RANK_ORDER.indexOf(st.verdict) };
+        }).filter(function (x) { return x.pos >= 0; }).sort(function (a, b) {
+          return (b.n == null ? -1 : b.n) - (a.n == null ? -1 : a.n) || a.pos - b.pos || String(a.g.name).localeCompare(String(b.g.name));
+        }).forEach(function (x, i) { if (!(String(x.g.id) in out)) out[String(x.g.id)] = i + 1; });
+      } finally { rDraft = sd; rNos = sn; }
+    } catch (e) { console.error('Insights rank:', e); }
+    return out;
+  }
+  window.GameVaultRank = { all: globalRanks };
+
   function renderRanking() {
     var el = root && root.querySelector('#gvi-ranking'); if (!el) return;
     if (!ratingApi()) { el.innerHTML = '<div class="gvi-empty">' + esc(t('ratingNoApi')) + '</div>'; return; }
