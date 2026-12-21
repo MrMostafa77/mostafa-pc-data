@@ -4097,24 +4097,30 @@ function matchSizes(list,games,minScore){
     const n=numericGameRating(g)!=null?numericGameRating(g):(tot?tot.rating10:null);
     const v=g.verdict||verdictFromRating(n)||'';
     const vLabel=v?tr(VERDICT_LABEL[v]||v):'';
+    const vClass=verdictBadgeClass(v);
+    const dash='—';
+    const serLab=(g.series&&String(g.series).toUpperCase()!=='SOLO')?(SERIES_LABEL[g.series]||g.series):dash;
+    // نفس الصفوف الأربعة في كل كارت (القيمة الفاضية بتظهر —) عشان الكروت تبقى متساوية
     const facts=[
-      [ar?'تاريخ الإصدار':'Released', g.releaseDate],
-      [ar?'النوع':'Genre', g.genre],
-      [ar?'الشركة المطوّرة':'Developer', g.developer],
-      [ar?'السلسلة':'Series', g.series&&String(g.series).toUpperCase()!=='SOLO'?g.series:null]
-    ].filter(x=>x[1]).map(x=>`<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('');
+      [ar?'تاريخ الإصدار':'Released', g.releaseDate||dash],
+      [ar?'النوع':'Genre', g.genre||dash],
+      [ar?'الشركة المطوّرة':'Developer', g.developer||dash],
+      [ar?'السلسلة':'Series', serLab]
+    ].map(x=>`<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('');
     const chips=SCORE_CRITERIA.filter(c=>sc[c]!=null).map(c=>`<span class="goty-sc-chip"><b>${esc(fmtScore(sc[c]))}</b><i>${esc(c)}</i></span>`).join('');
-    return `<article class="goty-showcase-card">
+    return `<article class="goty-showcase-card ${vClass?'gc-'+vClass:'gc-verdict-none'}">
       <div class="goty-sc-year">${gotyIcon(GOTY_TROPHY,20)}<span class="goty-sc-y">${esc(y)}</span><em>${ar?'لعبة السنة':'Game of the Year'}</em></div>
       <div class="goty-sc-main">
-        <img class="goty-sc-img" data-cover-id="${esc(g.id)}" loading="lazy" decoding="async" src="${esc(gameImage(g))}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt="">
+        <div class="goty-sc-side">
+          <img class="goty-sc-img" data-cover-id="${esc(g.id)}" loading="lazy" decoding="async" src="${esc(gameImage(g))}" onerror="this.onerror=null;this.src='assets/new-badge.png'" alt="">
+          <div class="goty-sc-rating">
+            ${n!=null?`<span class="goty-sc-score"><b>${esc(fmtScore(n))}</b><small>/10</small></span>`:`<span class="goty-sc-score goty-sc-score-empty"><b>${dash}</b></span>`}
+            ${vLabel?`<span class="badge goty-sc-verdict ${vClass}">${esc(vLabel)}</span>`:`<span class="goty-sc-verdict goty-sc-verdict-empty">${dash}</span>`}
+          </div>
+        </div>
         <div class="goty-sc-info">
           <h3 class="goty-sc-name">${gameNameLink(g.name,'goty-link')}</h3>
           <dl class="goty-sc-facts">${facts}</dl>
-          <div class="goty-sc-rating">
-            ${n!=null?`<span class="goty-sc-score"><b>${esc(fmtScore(n))}</b><small>/10</small></span>`:''}
-            ${vLabel?`<span class="badge goty-sc-verdict ${verdictBadgeClass(v)}">${esc(vLabel)}</span>`:''}
-          </div>
           ${chips?`<div class="goty-sc-scores">${chips}</div>`:''}
         </div>
       </div>

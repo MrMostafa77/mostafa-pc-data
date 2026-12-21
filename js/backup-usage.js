@@ -221,6 +221,9 @@
     }
   }
 
+  // إصدار المشروع: بيتغير مع كل تحديث من index.html (window.GV_PROJECT_VERSION)
+  function projectVersion() { const v = String(window.GV_PROJECT_VERSION || '').trim(); return v ? 'V' + v.replace(/^v/i, '') : 'V—'; }
+
   function build() {
     const wrap = document.createElement('div');
     wrap.id = 'gvbk-overlay';
@@ -231,7 +234,7 @@
       'background:var(--panel,#20241A);color:var(--parchment,#E8E0C7);border:1px solid var(--line-strong,rgba(232,224,199,.28));' +
       'border-radius:14px;padding:18px;font-family:var(--font-body,Tahoma,Arial,sans-serif);line-height:1.7;font-size:14px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-      '<h3 style="margin:0;font-size:17px">النسخ الاحتياطي والاستهلاك</h3>' +
+      '<h3 style="margin:0;font-size:17px">النسخ الاحتياطي والاستهلاك <span id="gvbk-version" title="إصدار المشروع" style="display:inline-block;margin-inline-start:8px;padding:2px 10px;border-radius:999px;border:1px solid var(--brass,#C9963F);color:var(--brass-bright,#E3B15C);font-size:13px;font-weight:800;letter-spacing:.5px;direction:ltr">' + projectVersion() + '</span></h3>' +
       '<button type="button" id="gvbk-close" aria-label="إغلاق" style="cursor:pointer;background:none;border:0;color:inherit;font-size:22px;line-height:1">×</button></div>' +
 
       '<h4 style="margin:14px 0 4px">استهلاك Firebase اليوم (هذا الجهاز فقط، تقريبي)</h4>' +
