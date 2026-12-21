@@ -4246,3 +4246,8 @@ body.light .panel.home-epic-panel h3{color:#7a2fc4!important}
 .g-badges .badge.rank-badge,.g-row.open .g-badges .badge.rank-badge{color:#f0c55e!important;border-color:#b8892c!important;background:rgba(181,137,44,.14)!important;font-weight:800!important}
 body.light .g-badges .badge.rank-badge,body.light .g-row.open .g-badges .badge.rank-badge{color:#8a5d00!important;background:#fff4cf!important;border-color:#d2a72e!important}
 .g-badges .badge.rank-badge .rank-num{font-size:1.35em!important;font-weight:900!important;line-height:1!important;margin-inline-start:3px}
+/* ملاحظات اللعبة */
+.g-row.open .g-detail-fields > .game-note-box{grid-column:1/-1!important;min-height:auto!important;padding:12px 20px!important;border-bottom:0!important;border-top:1px dashed rgba(201,174,91,.35)!important}
+.game-note-box .game-note-text{white-space:pre-wrap;word-break:break-word;line-height:1.7;font-size:15px;color:#edf1f6;margin-top:6px}
+body.light .game-note-box .game-note-text{color:#0a2f6b}
+.tool-note-input{min-height:130px;resize:vertical;line-height:1.7}

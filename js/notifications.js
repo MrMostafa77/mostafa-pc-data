@@ -15,7 +15,7 @@
     if(k.has('gameVault_dateRecords_v4')) return ['🎮 Game Dates updated','A game date/play record was changed on another device.'];
     if(k.has('gameVault_userGames_v1')||k.has('gameVault_fieldOverrides_v1')||k.has('mostafa_pc_deleted_games_v1')) return ['📚 Library updated','The game library was changed on another device.'];
     if(k.has('gameVault_favorites_v1')) return ['⭐ Favorites updated','Favorites were changed on another device.'];
-    if(k.has('gameVault_gameTags_v1')) return ['🏷️ Tags updated','Game tags were changed on another device.'];
+    if(k.has('gameVault_gameTags_v1')) return ['📝 Notes updated','Game notes were changed on another device.'];
     if(k.has('gameVault_sizeOverrides_v1')||k.has('gameVault_sizeDeleted_v1')||k.has('gameVault_driveCapacities_v1')) return ['💾 Storage data updated','Storage information was changed on another device.'];
     return ['🔄 GameVault updated','Data was changed on another device.'];
   }
@@ -35,7 +35,7 @@
     deleted:{ar:'اتحذفت',en:'was deleted'},
     fav_add:{ar:'اتضافت للمفضلة',en:'was added to Favorites'},
     fav_remove:{ar:'اتشالت من المفضلة',en:'was removed from Favorites'},
-    tags_edited:{ar:'اتعدلت التاجات بتاعتها',en:'had its tags edited'},
+    tags_edited:{ar:'اتعدلت الملاحظة بتاعتها',en:'had its note edited'},
     date_added:{ar:'اتضاف ليها سجل لعب',en:'got a new play record'},
     date_edited:{ar:'اتعدل ليها سجل لعب',en:'had a play record edited'},
     date_deleted:{ar:'اتحذف منها سجل لعب',en:'had a play record deleted'},
@@ -126,7 +126,7 @@
         const o=asObject(oldV), n=asObject(newV);
         new Set(Object.keys(o).concat(Object.keys(n))).forEach(id=>{
           if(same(o[id],n[id])) return;
-          out.push({kind:'tags_edited',game:gname(id),tab:'library',detail:asArray(n[id]).join(', '),target:libTarget(id)});
+          out.push({kind:'tags_edited',game:gname(id),tab:'library',detail:(typeof n[id]==='string'?n[id].slice(0,80):asArray(n[id]).join(', ')),target:libTarget(id)});
         });
         break;}
       case 'gameVault_upcomingGames_v1':{

@@ -1566,10 +1566,12 @@
 
 
   /* ================= LIBRARY GAME TOOLS ================= */
+  // الملاحظة محفوظة في نفس مفتاح الوسوم القديم (gameTags) عشان المزامنة بين الأجهزة تفضل شغالة؛ الوسوم القديمة بتتقرا كنص
+  function gameNoteOf(id){const v=gameTags[id]; if(typeof v==='string')return v; if(Array.isArray(v))return v.join('، '); return '';}
   function gameToolData(g){
     const id=Number(g?.id);
     const records=getGamePlayRecords(id,g?.name).slice().sort((a,b)=>playDateKey(b).localeCompare(playDateKey(a)));
-    return {id, records, tags:Array.isArray(gameTags[id])?gameTags[id]:[], favorite:favorites.has(id)};
+    return {id, records, note:gameNoteOf(id), favorite:favorites.has(id)};
   }
   function saveGameToolsState(){
     saveJSON(FAVORITES_KEY,[...favorites]);
@@ -1579,11 +1581,11 @@
     const modal=document.getElementById('game-tools-modal'), body=document.getElementById('game-tools-body'), title=document.getElementById('game-tools-title');
     if(!modal||!body||!g)return;
     const d=gameToolData(g);
-    title.textContent=`${g.name} — ${mode==='history'?'Game Session History':mode==='tags'?'Tags & Collections':mode==='rating'?'Edit Game Rating (1-10)':'Quick Actions'}`;
-    const icons={favorite:'⭐',tags:'🏷️',history:'📜',play:'▶️',size:'💽'};
+    title.textContent=`${g.name} — ${mode==='history'?'Game Session History':mode==='tags'?'Notes':mode==='rating'?'Edit Game Rating (1-10)':'Quick Actions'}`;
+    const icons={favorite:'⭐',tags:'📝',history:'📜',play:'▶️',size:'💽'};
     const quick=`<div class="game-quick-actions">
       <button type="button" class="game-quick-btn ${d.favorite?'is-active':''}" data-tool="favorite"><span>${favStarSvg(d.favorite)}</span><b>Favorite</b></button>
-      <button type="button" class="game-quick-btn" data-tool="tags"><span>${icons.tags}</span><b>Tags</b></button>
+      <button type="button" class="game-quick-btn" data-tool="tags"><span>${icons.tags}</span><b>Notes</b></button>
       <button type="button" class="game-quick-btn" data-tool="history"><span>${icons.history}</span><b>History</b></button>
       <button type="button" class="game-quick-btn" data-tool="play"><span>${icons.play}</span><b>Add Play Date</b></button>
       <button type="button" class="game-quick-btn" data-tool="size"><span>${icons.size}</span><b>Edit Size</b></button>
@@ -1595,10 +1597,9 @@
         <div class="history-meta"><span>Days: ${recordDays(r)!=null?fmt(recordDays(r)):'—'}</span><span>Screen: ${esc(r.screenType||'—')}</span><span>GPU: ${esc(r.gpu||'—')}</span><span>Resolution: ${esc(r.resolution||'—')}</span><span>Status: ${esc(r.playingState||r.status||'—')}</span></div></div>
       </div>`).join('')}</div>`:'<div class="empty-state">No play sessions recorded.</div>'}</div>`;
     } else if(mode==='tags'){
-      body.innerHTML=quick+`<div class="game-tool-section"><div class="game-tool-section-title">Custom Tags & Collection</div>
-        <label class="tool-label">Tags (comma separated)</label><input id="tool-tags-input" class="tool-input" value="${esc(d.tags.join(', '))}" placeholder="Favorite, Horror, Replay">
-        <label class="tool-label">Collection</label><input id="tool-collection-input" class="tool-input" value="${esc(g.collection||'')}" placeholder="My Collection">
-        <button type="button" class="tool-save-btn" id="tool-tags-save">💾 Save Tags & Collection</button>
+      body.innerHTML=quick+`<div class="game-tool-section"><div class="game-tool-section-title">Notes</div>
+        <label class="tool-label">${esc(tr('ملاحظاتك عن اللعبة'))}</label><textarea id="tool-note-input" class="tool-input tool-note-input" rows="6" placeholder="${esc(tr('اكتب أي ملاحظة تحب تفتكرها عن اللعبة...'))}">${esc(d.note)}</textarea>
+        <button type="button" class="tool-save-btn" id="tool-tags-save">💾 Save Note</button>
       </div>`;
     } else if(mode==='rating'){
       const n=numericGameRating(g), sc0=gameScores(d.id), t0=scoreTotals(sc0);
@@ -1622,12 +1623,9 @@
       if(action==='play') quickAddPlayDate(g);
     }));
     body.querySelector('#tool-tags-save')?.addEventListener('click',()=>{
-      const tags=(body.querySelector('#tool-tags-input')?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
-      gameTags[d.id]=tags;
-      const collection=(body.querySelector('#tool-collection-input')?.value||'').trim();
-      if(userGames.some(x=>Number(x.id)===d.id)){const ug=userGames.find(x=>Number(x.id)===d.id);ug.collection=collection||null;saveJSON(USERGAMES_KEY,userGames);}
-      else {overrides[d.id]=Object.assign({},overrides[d.id]||{}, {collection:collection||null});saveJSON(OVERRIDES_KEY,overrides);}
-      saveGameToolsState(); rebuildGamesArray(); renderResultsKeepGame(d.id); openGameTools(GAMES.find(x=>Number(x.id)===d.id),'tags');
+      const note=(body.querySelector('#tool-note-input')?.value||'').trim();
+      if(note) gameTags[d.id]=note; else delete gameTags[d.id];
+      saveGameToolsState(); renderResultsKeepGame(d.id); showLibrarySaveSuccess(); openGameTools(GAMES.find(x=>Number(x.id)===d.id),'tags');
     });
     const critInputs=body.querySelectorAll('.score-input');
     const readCrit=()=>{const sc={}; critInputs.forEach(i=>{const raw=i.value.trim(); if(raw==='')return; const v=Number(raw); if(Number.isFinite(v)) sc[i.dataset.crit]=scoreRound(Math.min(5,Math.max(0,v)),i.dataset.crit);}); return sc;};
@@ -1725,12 +1723,12 @@
               ${libDateRow('آخر تعديل في المكتبة',g.editedAt)}
               <div><span class="dk">${tr('اختيار مفضّل')}</span><span class="dv">${g.goty==='Y'?tr('نعم'):tr('لا')}</span></div>
               <div><span class="dk">${tr('وقت التثبيت')}</span><span class="dv">${esc(g.installTime||'—')}</span></div>
-              ${tags.length?`<div class="tag-strip">${tags.map(t=>`<span class="tag-pill">${esc(tr(t))}</span>`).join('')}</div>`:''}${Array.isArray(gameTags[g.id])&&gameTags[g.id].length?`<div class="tag-strip custom-tags">${gameTags[g.id].map(t=>`<span class="tag-pill custom-tag">${esc(t)}</span>`).join('')}</div>`:''}
+              ${tags.length?`<div class="tag-strip">${tags.map(t=>`<span class="tag-pill">${esc(tr(t))}</span>`).join('')}</div>`:''}${gameNoteOf(g.id)?`<div class="game-note-box"><span class="dk">📝 ${tr('ملاحظات')}</span><div class="game-note-text">${esc(gameNoteOf(g.id))}</div></div>`:''}
             </div>${ratingEmblem(g,'rating-emblem-expanded')}
           </div>
           <div class="library-card-actions">
             <button type="button" class="game-quick-inline ${favorites.has(Number(g.id))?'is-favorite':''}" data-tool-inline="favorite" title="Favorite" aria-pressed="${favorites.has(Number(g.id))?'true':'false'}">${favStarSvg(favorites.has(Number(g.id)))} <span>Favorite</span></button>
-            <button type="button" class="game-quick-inline" data-tool-inline="tags" title="Tags">🏷️ <span>Tags</span></button>
+            <button type="button" class="game-quick-inline" data-tool-inline="tags" title="Notes">📝 <span>Notes</span></button>
             <button type="button" class="game-quick-inline" data-tool-inline="history" title="History">📜 <span>History</span></button>
             <button type="button" class="game-quick-inline" data-tool-inline="play" title="Add Play Date">▶️ <span>Add Play Date</span></button>
             <button type="button" class="game-quick-inline" data-tool-inline="size" title="Edit Size">💽 <span>Edit Size</span></button>
@@ -2997,7 +2995,7 @@ function matchSizes(list,games,minScore){
     'بحث باسم اللعبة، السلسلة، الشركة المطوّرة، أو الشخصية Home...':'Search by game, series, developer, or main character...',
     'ابحث باسم اللعبة...':'Search by game name...','إجمالي الألعاب':'Total Games','ألعاب مكتملة':'Completed','بانتظار اللعب':'Awaiting Play','ألعاب مسجّل لها تواريخ':'Games with Dates',
     'إجمالي أيام اللعب':'Total Play Days','متوسط الأيام لكل لعبة':'Average Days per Game','سجلات اللعب':'Play Records','متوسط الأيام':'Average Days',
-    'اللعبة':'Game','تاريخ البدء':'Start Date','تاريخ الانتهاء':'End Date','المدة (أيام)':'Duration (Days)','نوع الشاشة':'Screen Type','كارت الشاشة':'Graphics Card','الدقة':'Resolution','عدد مرات اللعب':'Play Count','ترتيب اللعبة في Ranking':'Game rank in Ranking',
+    'اللعبة':'Game','تاريخ البدء':'Start Date','تاريخ الانتهاء':'End Date','المدة (أيام)':'Duration (Days)','نوع الشاشة':'Screen Type','كارت الشاشة':'Graphics Card','الدقة':'Resolution','ملاحظات':'Notes','ملاحظاتك عن اللعبة':'Your notes about this game','اكتب أي ملاحظة تحب تفتكرها عن اللعبة...':'Write anything you want to remember about this game...','عدد مرات اللعب':'Play Count','ترتيب اللعبة في Ranking':'Game rank in Ranking',
     'السابق':'Previous','التالي':'Next','عرض الكل':'Show All','الاسم (أ-ي)':'Name (A-Z)','سنة الإصدار (الأحدث أولاً)':'Release Year (Newest)','سنة الإصدار (الأقدم أولاً)':'Release Year (Oldest)','الحجم (الأكبر أولاً)':'Size (Largest)','الحجم (الأصغر أولاً)':'Size (Smallest)',
     'Site Options':'Site Options','التصنيف العمري':'Age Rating','الدعم العربي':'Arabic Support','الدعم العربي':'Arabic Support','شركة التطوير':'Developer','الهارد':'Drive',
     'الأحجام / Sizes':'Sizes','＋ 🎮':'＋ 🎮','آخر تاريخ لعب':'Last Played Date','تحديث بيانات اللعبة':'Edit Game Data','حذف اللعبة بالكامل':'Delete Game Completely','حذف السجل':'Delete Record','رمضان':'Ramadan','الأحجام':'Sizes','أحجام الألعاب':'Game Sizes','بيانات الأحجام محمّلة تلقائيًا من صفحة Sizes في ملف Excel، ويمكن تعديلها من هنا.':'Game sizes are loaded automatically from the Excel data and can be edited here.',
@@ -4508,7 +4506,7 @@ if(type==='overview'){
         if(g.theme)t.push(L('أجواء مميزة','Great atmosphere'));
         if(g.story)t.push(L('قصة مميزة','Great story'));
         if(g.bugs)t.push(L('بها أعطال','Has bugs'));
-        const c=gameTags&&gameTags[g.id]; if(Array.isArray(c)) c.forEach(x=>t.push(x));
+        
         return t.join(' ، ')||dash;
       };
       out.title=L('المكتبة','Library');
@@ -4534,6 +4532,7 @@ if(type==='overview'){
         col('days','مدة اللعب (أيام)','Play Days',g=>{const d=computeDays(g.startDate,g.endDate);return d!=null?fmt(d):dash;},{cls:'n'}),
         col('goty','مفضّلة GOTY','GOTY',g=>g.goty==='Y'?L('نعم','Yes'):L('لا','No')),
         col('fav','المفضلة ★','Favorite ★',g=>favorites.has(Number(g.id))?'★':dash,{def:false}),
+        col('note','ملاحظات','Notes',g=>gameNoteOf(g.id)||dash,{def:false}),
         col('vtype','نوع النسخة','Version Type',g=>val(g.versionType),{def:false}),
         col('char','الشخصية الرئيسية','Main Character',g=>val(g.mainChar),{def:false}),
         col('rem','نوع الإصدار','Release Type',g=>val(g.rem),{def:false}),
