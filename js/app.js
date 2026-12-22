@@ -4306,7 +4306,9 @@ if(type==='overview'){
         const nc=e.st==='nc';
         const tag=nc?'<span class="ys-tag nc">Not-Completed</span>':(e.isNew?'<span class="ys-tag new">New</span>':'<span class="ys-tag old">Old</span>');
         const dates=nc?esc(e.date):((e.start&&e.start!==e.date?esc(e.start)+' → ':'')+esc(e.date));
-        return `<div class="ys-game-row${nc?' is-nc':''}" data-name="${esc(e.name)}" data-date="${esc(e.date)}">${gameNameLink(e.name,'ys-game-link')}<span class="ys-row-meta">${tag}<span class="ys-game-date">${dates}</span></span></div>`;
+        // finished in this year but started in an earlier year -> small note so it never looks like a mistake
+        const cross=(!nc&&e.start&&e.start.slice(0,4)!==e.year)?`<span class="ys-cross"><span>Started in</span> <b>${esc(e.start.slice(0,4))}</b></span>`:'';
+        return `<div class="ys-game-row${nc?' is-nc':''}" data-name="${esc(e.name)}" data-date="${esc(e.date)}"><span class="ys-idx" aria-hidden="true"></span><div class="ys-game-main">${gameNameLink(e.name,'ys-game-link')}<div class="ys-game-sub">${tag}<span class="ys-game-date">${dates}</span>${cross}</div></div></div>`;
       };
       const shown=ysState.year==='all'?[...yearsAll]:[ysState.year];
       if(ysState.year==='all' && ysState.yDir==='desc') shown.reverse();

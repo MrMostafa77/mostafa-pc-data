@@ -4333,3 +4333,26 @@ body.light .ys-tl-done{background:var(--lt-blue)}
 body.light .ys-switch-ui{background:#cfd8e3;border-color:#b6c2d0}
 body.light .ys-nc-pill,body.light .ys-stat-nc .ys-stat-val,body.light .ys-tag.nc{color:#b45309 !important}
 body.light .ys-tag.new{color:var(--lt-blue)}
+
+/* Year Summary v2.1 - game cards */
+.ys-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;counter-reset:ysn}
+.ys-game-row{display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start;gap:10px;padding:10px 12px;border-radius:12px}
+.ys-game-row:not([hidden]){counter-increment:ysn}
+.ys-idx{flex:none;width:30px;height:26px;padding:0;box-sizing:border-box;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;font-variant-numeric:tabular-nums;color:#f5c94a;background:rgba(212,167,44,.14);border:1px solid rgba(212,167,44,.3)}
+.ys-idx::before{content:counter(ysn)}
+.ys-game-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.ys-game-row .ys-game-link{display:block;width:100%;margin:0;padding:0;font-size:.92rem;font-weight:700;line-height:1.35;letter-spacing:.1px;text-align:start;overflow-wrap:anywhere}
+.ys-game-row .ys-game-link:hover{background:transparent;box-shadow:none}
+.ys-game-row .ys-game-link .game-link-icon{display:none}
+.ys-game-row .ys-game-link:hover{text-decoration:underline;text-underline-offset:3px;color:var(--gold,#d7aa45)}
+.ys-game-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.ys-game-sub .ys-game-date{font-size:.74rem;opacity:.7}
+.ys-cross{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px;color:#9ec5ff;background:rgba(90,150,255,.12);border:1px solid rgba(90,150,255,.4);white-space:nowrap}
+.ys-game-row.is-nc .ys-idx{color:#ffb866;background:rgba(232,145,58,.14);border-color:rgba(232,145,58,.4)}
+@media(max-width:760px){.ys-games{grid-template-columns:1fr}.ys-game-row{flex-wrap:nowrap}}
+body.light .ys-idx{color:var(--lt-blue);background:rgba(21,101,216,.1);border-color:rgba(21,101,216,.3)}
+body.light .ys-cross{color:#1d4ed8;background:rgba(21,101,216,.08);border-color:rgba(21,101,216,.35)}
+body.light .ys-game-row.is-nc .ys-idx{color:#b45309;background:rgba(232,145,58,.14)}
+body.light .ys-tag{color:#475569;border-color:#aab6c5}
+body.light .ys-tag.new{color:var(--lt-blue);border-color:rgba(21,101,216,.5)}
+body.light .ys-tag.nc{color:#b45309;border-color:rgba(232,145,58,.7)}
