@@ -4334,25 +4334,38 @@ body.light .ys-switch-ui{background:#cfd8e3;border-color:#b6c2d0}
 body.light .ys-nc-pill,body.light .ys-stat-nc .ys-stat-val,body.light .ys-tag.nc{color:#b45309 !important}
 body.light .ys-tag.new{color:var(--lt-blue)}
 
-/* Year Summary v2.1 - game cards */
-.ys-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;counter-reset:ysn}
-.ys-game-row{display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start;gap:10px;padding:10px 12px;border-radius:12px}
+/* Year Summary v2.2 - plain lines */
+.ys-games{display:block;counter-reset:ysn}
+.ys-game-row{display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;border-bottom:1px solid rgba(255,255,255,.08)}
+.ys-game-row:last-child{border-bottom:0}
+.ys-game-row:hover{background:rgba(212,167,44,.07)}
 .ys-game-row:not([hidden]){counter-increment:ysn}
-.ys-idx{flex:none;width:30px;height:26px;padding:0;box-sizing:border-box;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;font-variant-numeric:tabular-nums;color:#f5c94a;background:rgba(212,167,44,.14);border:1px solid rgba(212,167,44,.3)}
-.ys-idx::before{content:counter(ysn)}
-.ys-game-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
-.ys-game-row .ys-game-link{display:block;width:100%;margin:0;padding:0;font-size:.92rem;font-weight:700;line-height:1.35;letter-spacing:.1px;text-align:start;overflow-wrap:anywhere}
-.ys-game-row .ys-game-link:hover{background:transparent;box-shadow:none}
+.ys-game-row{display:flex;align-items:center;gap:12px;padding:8px 10px}
+.ys-game-row[hidden]{display:none!important}
+.ys-idx{flex:none;width:30px;text-align:end;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;opacity:.5}
+.ys-idx::before{content:counter(ysn)"."}
+.ys-game-main{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:14px}
+.ys-game-row .ys-game-link{flex:1 1 auto;min-width:0;display:block;width:auto;margin:0;padding:0;font-size:.95rem;font-weight:700;line-height:1.4;text-align:start;overflow-wrap:anywhere}
 .ys-game-row .ys-game-link .game-link-icon{display:none}
-.ys-game-row .ys-game-link:hover{text-decoration:underline;text-underline-offset:3px;color:var(--gold,#d7aa45)}
-.ys-game-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.ys-game-sub .ys-game-date{font-size:.74rem;opacity:.7}
+.ys-game-row .ys-game-link:hover{background:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:3px;color:var(--gold,#d7aa45)}
+.ys-game-sub{flex:none;display:flex;align-items:center;gap:12px}
+.ys-game-sub .ys-tag{width:46px;text-align:center;padding:2px 0;box-sizing:border-box}
+.ys-game-sub .ys-tag.nc{width:auto;padding:2px 8px}
+.ys-game-sub .ys-game-date{min-width:182px;font-size:.8rem;opacity:.75;white-space:nowrap}
 .ys-cross{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px;color:#9ec5ff;background:rgba(90,150,255,.12);border:1px solid rgba(90,150,255,.4);white-space:nowrap}
-.ys-game-row.is-nc .ys-idx{color:#ffb866;background:rgba(232,145,58,.14);border-color:rgba(232,145,58,.4)}
-@media(max-width:760px){.ys-games{grid-template-columns:1fr}.ys-game-row{flex-wrap:nowrap}}
-body.light .ys-idx{color:var(--lt-blue);background:rgba(21,101,216,.1);border-color:rgba(21,101,216,.3)}
+.ys-game-row.is-nc .ys-idx{color:#ffb866;opacity:.9}
+@media(max-width:760px){
+  .ys-game-row{align-items:flex-start;gap:6px;padding:9px 6px}
+  .ys-idx{width:26px;padding-top:2px}
+  .ys-game-main{flex-direction:column;align-items:stretch;gap:4px}
+  .ys-game-sub{flex-wrap:wrap;gap:4px 8px}
+  .ys-game-sub .ys-game-date{min-width:0}
+  .ys-game-main .ys-cross{align-self:flex-start}
+}
+body.light .ys-game-row{border-bottom-color:rgba(15,40,80,.12)}
+body.light .ys-game-row:hover{background:rgba(21,101,216,.06)}
 body.light .ys-cross{color:#1d4ed8;background:rgba(21,101,216,.08);border-color:rgba(21,101,216,.35)}
-body.light .ys-game-row.is-nc .ys-idx{color:#b45309;background:rgba(232,145,58,.14)}
+body.light .ys-game-row.is-nc .ys-idx{color:#b45309}
 body.light .ys-tag{color:#475569;border-color:#aab6c5}
 body.light .ys-tag.new{color:var(--lt-blue);border-color:rgba(21,101,216,.5)}
 body.light .ys-tag.nc{color:#b45309;border-color:rgba(232,145,58,.7)}
