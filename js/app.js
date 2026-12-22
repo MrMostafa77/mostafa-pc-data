@@ -4232,51 +4232,107 @@ if(type==='overview'){
       }).join('');
       el.innerHTML=rmdCards?rmdPage(rmdCards,yearCounts,rmdAllGames.size,Object.values(groups).filter(rs=>rs.length).length):empty;
     } else if(type==='year-summary'){
-      // Year Summary: year picker on top + one collapsible panel per year.
-      // Years are generated automatically from 2003 up to the newest year found
-      // in the data (or the current year), so a new year appears by itself.
-      const ysState=(window.__yearSummaryState=window.__yearSummaryState||{year:'all',sort:'date',dir:'asc'});
-      // Only Game Dates records whose own state is DONE count here, and each one is
-      // placed in the year it was STARTED (January - December).
-      const ysFinished=records.filter(r=>r.start && r.playingState==='Done');
-      const ysYearOf=r=>String(r.start).slice(0,4);
-      const recYears=ysFinished.map(r=>Number(ysYearOf(r))).filter(Number.isFinite);
-      const firstY=Math.min(2003,...recYears), lastY=Math.max(2026,new Date().getFullYear(),...recYears);
-      const map={}; for(let y=firstY;y<=lastY;y++)map[y]={year:String(y),newCount:0,oldCount:0,total:0};
-      ysFinished.forEach(r=>{const y=ysYearOf(r); if(map[y]){if(isNewPlay(r))map[y].newCount++;else map[y].oldCount++;map[y].total++;}});
-      if(ysState.year!=='all' && !map[ysState.year]) ysState.year='all';
+      // ===== Year Summary (v2) =====
+      // Rules: a game belongs to the year it was FINISHED (END date) and must be Done.
+      // Optional switch: also list Not-Completed (postponed) games. They have no end date,
+      // so they are placed in the year they were STARTED.
+      const YS_OPT_KEY='gameVault_ysOptions_v1';
+      const ysOpt=(()=>{try{return JSON.parse(localStorage.getItem(YS_OPT_KEY)||'{}')||{};}catch(e){return {};}})();
+      const ysSaveOpt=()=>{try{localStorage.setItem(YS_OPT_KEY,JSON.stringify({nc:!!ysOpt.nc}));}catch(e){}};
+      const ysState=(window.__yearSummaryState=window.__yearSummaryState||{});
+      if(!ysState.year) ysState.year='all';
+      if(!ysState.sort) ysState.sort='date';
+      if(!ysState.dir) ysState.dir='asc';
+      if(!ysState.yDir) ysState.yDir='desc';
+      if(typeof ysState.q!=='string') ysState.q='';
+      const showNC=!!ysOpt.nc;
+      const yr4=v=>{const m=String(v||'').match(/^(\d{4})/);return m?m[1]:null;};
+      const d10=v=>String(v||'').slice(0,10);
+
+      // one entry per (game, year): Done by end date first, then Not-Completed by start date
+      const entries=[], gmap=new Map();
+      records.forEach(r=>{
+        if(r.playingState!=='Done') return;
+        const y=yr4(r.end); if(!y) return;
+        const k=y+'|'+gameKey(r), d=d10(r.end);
+        let e=gmap.get(k);
+        if(!e){e={year:y,name:String(r.name||'Unnamed Game'),st:'done',date:d,start:d10(r.start),isNew:false};gmap.set(k,e);entries.push(e);}
+        else if(d>e.date){e.date=d;e.start=d10(r.start);}
+        if(isNewPlay(r)) e.isNew=true;
+      });
+      if(showNC) liveDateRecords.forEach(r=>{
+        if(!r||r.playingState!=='Not-Completed') return;
+        const y=yr4(r.start); if(!y) return;
+        const k=y+'|'+gameKey(r);
+        if(gmap.has(k)) return; // finished in the same year -> already counted as Done
+        const e={year:y,name:String(r.name||'Unnamed Game'),st:'nc',date:d10(r.start),start:d10(r.start),isNew:false};
+        gmap.set(k,e);entries.push(e);
+      });
+
+      const yearsAll=[...new Set(entries.map(e=>e.year))].sort();
+      if(ysState.year!=='all' && !yearsAll.includes(ysState.year)) ysState.year='all';
+      const stat={}; yearsAll.forEach(y=>stat[y]={done:0,nc:0,nw:0,old:0});
+      entries.forEach(e=>{const s=stat[e.year]; if(e.st==='done'){s.done++; if(e.isNew)s.nw++; else s.old++;} else s.nc++;});
+      const scope=ysState.year==='all'?yearsAll:[ysState.year];
+      const sumOf=k=>scope.reduce((a,y)=>a+stat[y][k],0);
+      const dN=sumOf('done'), nN=sumOf('nc'), newN=sumOf('nw'), oldN=sumOf('old');
+      const pct=(n,t)=>t?((n/t)*100):0;
+      const maxBar=Math.max(1,...yearsAll.map(y=>stat[y].done+stat[y].nc));
+      let best=null; yearsAll.forEach(y=>{if(stat[y].done>0&&(best===null||stat[y].done>stat[best].done))best=y;});
+      const activeYears=yearsAll.filter(y=>stat[y].done>0).length;
+
       const openYears=new Set([...el.querySelectorAll('.ys-year[open]')].map(d=>d.dataset.year));
-      const pctOf=(n,t)=>t?((n/t)*100):0;
-      const allYears=Object.values(map);
-      const shownYears=ysState.year==='all'?allYears:allYears.filter(x=>x.year===ysState.year);
-      const chipsHtml=`<div class="ys-chips" aria-label="Select year"><button type="button" class="ys-chip${ysState.year==='all'?' active':''}" data-year="all">All</button>${allYears.map(x=>`<button type="button" class="ys-chip${ysState.year===x.year?' active':''}${x.total?'':' empty'}" data-year="${x.year}">${x.year}</button>`).join('')}</div>`;
-      const sortHtml=`<div class="ys-sortbar"><span class="ys-sort-title">Sort games</span><button type="button" class="ys-sort-btn" data-sort="date"></button><button type="button" class="ys-sort-btn" data-sort="name"></button></div>`;
-      const panelsHtml=shownYears.map(x=>{
-        const byGame=new Map();
-        ysFinished.filter(r=>ysYearOf(r)===x.year).forEach(r=>{
-          const k=gameKey(r), d=String(r.start).slice(0,10), cur=byGame.get(k);
-          if(!cur) byGame.set(k,{name:String(r.name||'Unnamed Game'),date:d});
-          else if(d<cur.date) cur.date=d;
-        });
-        const games=[...byGame.values()];
-        const np=pctOf(x.newCount,x.total), op=pctOf(x.oldCount,x.total);
-        const isOpen=(ysState.year!=='all'||openYears.has(x.year))?' open':'';
-        return `<details class="panel ys-year" data-year="${x.year}"${isOpen}>
-          <summary><span class="ys-year-title">${x.year}</span><span class="ramadan-count-circle">${fmt(games.length)}</span></summary>
+      const hadPanels=!!el.querySelector('.ys-year');
+
+      const card=(v,l)=>`<div class="report-card"><div class="rv">${v}</div><div class="rl">${esc(l)}</div></div>`;
+      const cardsHtml=`<div class="report-grid ys-cards">`+(ysState.year==='all'
+        ? card(fmt(dN),'Done games')+(showNC?card(fmt(nN),'Not-Completed'):'')+card(best?`${best} · ${fmt(stat[best].done)}`:'—','Best year')+card(fmt(activeYears?dN/activeYears:0,1),'Avg per year')
+        : card(fmt(dN),'Done games')+(showNC?card(fmt(nN),'Not-Completed'):'')+card(`${fmt(newN)} · ${pct(newN,dN).toFixed(0)}%`,'New')+card(`${fmt(oldN)} · ${pct(oldN,dN).toFixed(0)}%`,'Old'))+`</div>`;
+
+      const navHtml=`<div class="ys-nav"><button type="button" class="ys-sort-btn ys-all-btn${ysState.year==='all'?' active':''}" data-ys-all>All years</button><div class="ys-timeline" role="group" aria-label="Games per year">${yearsAll.map(y=>{
+        const s=stat[y];
+        return `<button type="button" class="ys-tl-col${ysState.year===y?' active':''}" data-year="${y}" title="${y}: ${s.done}${s.nc?' + '+s.nc:''}"><span class="ys-tl-num">${s.done+s.nc}</span><span class="ys-tl-bar"><i class="ys-tl-nc" style="height:${(s.nc/maxBar)*100}%"></i><i class="ys-tl-done" style="height:${(s.done/maxBar)*100}%"></i></span><span class="ys-tl-year">${y}</span></button>`;
+      }).join('')}</div></div>`;
+
+      const toolbarHtml=`<div class="ys-toolbar">
+        <label class="ys-switch"><input type="checkbox" data-ys-nc${showNC?' checked':''}><span class="ys-switch-ui"></span><span>Show Not-Completed games</span></label>
+        <input type="search" class="ys-search" data-ys-q placeholder="Search games…" value="${esc(ysState.q)}">
+        <span class="ys-sort-title">Sort games</span><button type="button" class="ys-sort-btn" data-sort="date"></button><button type="button" class="ys-sort-btn" data-sort="name"></button>
+        ${ysState.year==='all'?`<button type="button" class="ys-sort-btn" data-ys-yorder></button><button type="button" class="ys-sort-btn" data-ys-open="1">Expand all</button><button type="button" class="ys-sort-btn" data-ys-open="0">Collapse all</button>`:''}
+      </div>
+      <div class="ys-hint"><span>Done games are counted by their end date.</span>${showNC?' <span>Not-Completed games have no end date, so they use their start date.</span>':''}</div>`;
+
+      const rowHtml=e=>{
+        const nc=e.st==='nc';
+        const tag=nc?'<span class="ys-tag nc">Not-Completed</span>':(e.isNew?'<span class="ys-tag new">New</span>':'<span class="ys-tag old">Old</span>');
+        const dates=nc?esc(e.date):((e.start&&e.start!==e.date?esc(e.start)+' → ':'')+esc(e.date));
+        return `<div class="ys-game-row${nc?' is-nc':''}" data-name="${esc(e.name)}" data-date="${esc(e.date)}">${gameNameLink(e.name,'ys-game-link')}<span class="ys-row-meta">${tag}<span class="ys-game-date">${dates}</span></span></div>`;
+      };
+      const shown=ysState.year==='all'?[...yearsAll]:[ysState.year];
+      if(ysState.year==='all' && ysState.yDir==='desc') shown.reverse();
+      const panelsHtml=shown.map((y,idx)=>{
+        const s=stat[y], np=pct(s.nw,s.done), op=pct(s.old,s.done);
+        const isOpen=(ysState.year!=='all'||openYears.has(y)||(!hadPanels&&idx===0))?' open':'';
+        return `<details class="panel ys-year" data-year="${y}"${isOpen}>
+          <summary><span class="ys-year-title">${y}</span><span class="ys-sum-right">${s.nc?`<span class="ys-nc-pill">${fmt(s.nc)} Not-Completed</span>`:''}<span class="ramadan-count-circle">${fmt(s.done)}</span></span></summary>
           <div class="ys-body">
             <div class="ys-stats">
-              <div class="ys-stat ys-stat-new"><span class="ys-stat-label">New</span><span class="ys-stat-val">${fmt(x.newCount)}</span><span class="ys-stat-pct">${np.toFixed(1)}%</span></div>
-              <div class="ys-stat ys-stat-old"><span class="ys-stat-label">Old</span><span class="ys-stat-val">${fmt(x.oldCount)}</span><span class="ys-stat-pct">${op.toFixed(1)}%</span></div>
-              <div class="ys-stat ys-stat-total"><span class="ys-stat-label">Total</span><span class="ys-stat-val">${fmt(x.total)}</span></div>
+              <div class="ys-stat ys-stat-total"><span class="ys-stat-label">Done</span><span class="ys-stat-val">${fmt(s.done)}</span></div>
+              <div class="ys-stat ys-stat-new"><span class="ys-stat-label">New</span><span class="ys-stat-val">${fmt(s.nw)}</span><span class="ys-stat-pct">${np.toFixed(1)}%</span></div>
+              <div class="ys-stat ys-stat-old"><span class="ys-stat-label">Old</span><span class="ys-stat-val">${fmt(s.old)}</span><span class="ys-stat-pct">${op.toFixed(1)}%</span></div>
+              ${s.nc?`<div class="ys-stat ys-stat-nc"><span class="ys-stat-label">Not-Completed</span><span class="ys-stat-val">${fmt(s.nc)}</span></div>`:''}
               <div class="ys-bar" role="img" title="New ${np.toFixed(1)}% · Old ${op.toFixed(1)}%" aria-label="New ${np.toFixed(1)} percent, Old ${op.toFixed(1)} percent"><div class="ys-bar-new" style="width:${np}%"></div><div class="ys-bar-old" style="width:${op}%"></div></div>
             </div>
-            <div class="ys-games">${games.length?games.map(g=>`<div class="ys-game-row" data-name="${esc(g.name)}" data-date="${esc(g.date)}">${gameNameLink(g.name,'ys-game-link')}<span class="ys-game-date">${esc(g.date)}</span></div>`).join(''):'<div class="ys-empty">No games played</div>'}</div>
+            <div class="ys-games">${entries.filter(e=>e.year===y).map(rowHtml).join('')}</div>
           </div>
         </details>`;
       }).join('');
-      el.innerHTML=chipsHtml+sortHtml+panelsHtml;
 
-      const applyYsSort=()=>{
+      el.innerHTML=entries.length
+        ? cardsHtml+navHtml+toolbarHtml+panelsHtml+'<div class="ys-noresult" hidden>No matching games</div>'
+        : toolbarHtml+'<div class="report-empty">No finished games yet.</div>';
+
+      const applyYsView=()=>{
         const m=ysState.dir==='desc'?-1:1;
         const nameCmp=(a,b)=>a.dataset.name.localeCompare(b.dataset.name,undefined,{sensitivity:'base'});
         el.querySelectorAll('.ys-games').forEach(box=>{
@@ -4284,23 +4340,37 @@ if(type==='overview'){
           rows.sort((a,b)=>ysState.sort==='name'?m*nameCmp(a,b):(m*a.dataset.date.localeCompare(b.dataset.date)||nameCmp(a,b)));
           rows.forEach(r=>box.appendChild(r));
         });
-        el.querySelectorAll('.ys-sort-btn').forEach(b=>{
+        el.querySelectorAll('.ys-sort-btn[data-sort]').forEach(b=>{
           const active=b.dataset.sort===ysState.sort, asc=ysState.dir!=='desc';
           b.classList.toggle('active',active);
           b.textContent=b.dataset.sort==='date'
             ?(active?(asc?'Date ↑ Oldest first':'Date ↓ Newest first'):'Date')
             :(active?(asc?'Name ↑ A → Z':'Name ↓ Z → A'):'Name');
         });
+        const yb=el.querySelector('[data-ys-yorder]'); if(yb) yb.textContent=ysState.yDir==='desc'?'Years ↓ Newest first':'Years ↑ Oldest first';
+        const q=ysState.q.trim().toLowerCase(); let any=false;
+        el.querySelectorAll('.ys-year').forEach(d=>{
+          let vis=0;
+          d.querySelectorAll('.ys-game-row').forEach(r=>{const ok=!q||r.dataset.name.toLowerCase().includes(q); r.hidden=!ok; if(ok)vis++;});
+          d.hidden=!!q&&!vis; if(q&&vis) d.open=true; if(!d.hidden) any=true;
+        });
+        const nr=el.querySelector('.ys-noresult'); if(nr) nr.hidden=!(q&&!any);
       };
-      applyYsSort();
-      el.querySelectorAll('.ys-sort-btn').forEach(b=>b.addEventListener('click',()=>{
+      applyYsView();
+      el.querySelectorAll('.ys-sort-btn[data-sort]').forEach(b=>b.addEventListener('click',()=>{
         if(ysState.sort===b.dataset.sort) ysState.dir=(ysState.dir==='desc'?'asc':'desc');
-        else {ysState.sort=b.dataset.sort; ysState.dir='asc';}
-        applyYsSort();
+        else {ysState.sort=b.dataset.sort; ysState.dir=b.dataset.sort==='date'?'desc':'asc';}
+        applyYsView();
       }));
-      el.querySelectorAll('.ys-chip').forEach(b=>b.addEventListener('click',()=>{ysState.year=b.dataset.year; renderReport();}));
+      const yo=el.querySelector('[data-ys-yorder]'); if(yo) yo.addEventListener('click',()=>{ysState.yDir=ysState.yDir==='desc'?'asc':'desc'; renderReport();});
+      el.querySelectorAll('[data-ys-open]').forEach(b=>b.addEventListener('click',()=>{const o=b.dataset.ysOpen==='1'; el.querySelectorAll('.ys-year:not([hidden])').forEach(d=>{d.open=o;});}));
+      const ncBox=el.querySelector('[data-ys-nc]'); if(ncBox) ncBox.addEventListener('change',()=>{ysOpt.nc=ncBox.checked; ysSaveOpt(); renderReport();});
+      const qBox=el.querySelector('[data-ys-q]'); if(qBox) qBox.addEventListener('input',()=>{ysState.q=qBox.value; applyYsView();});
+      el.querySelectorAll('.ys-tl-col').forEach(b=>b.addEventListener('click',()=>{ysState.year=(ysState.year===b.dataset.year?'all':b.dataset.year); renderReport();}));
+      const allBtn=el.querySelector('[data-ys-all]'); if(allBtn) allBtn.addEventListener('click',()=>{ysState.year='all'; renderReport();});
       el.querySelectorAll('.ys-game-link[data-game-name]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openLibraryGameFromReport(link.dataset.gameName);}));
-    } else if(type==='goty'){
+    
+} else if(type==='goty'){
       renderGameOfTheYear(el);
     } else if(type==='years'){
       const c={};completedGames.forEach(g=>{if(g.year)c[g.year]=(c[g.year]||0)+1;});el.innerHTML=reportBars(Object.entries(c).map(([label,value])=>({label,value})).sort((a,b)=>Number(a.label)-Number(b.label)));
