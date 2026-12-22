@@ -4193,6 +4193,7 @@ function matchSizes(list,games,minScore){
 
 if(type==='overview'){
       const total=completedGames.length, size=completedGames.reduce((a,g)=>a+(Number(g.sizeGB)||0),0), playedGames=new Set(records.map(gameKey)).size;
+      if(window.GVCollection){ window.GVCollection.render(el,{games:GAMES,completed:completedGames,records,dateRecords:liveDateRecords,sizeOf:sizeValueGB,openGame:openLibraryGameFromReport}); } else
       el.innerHTML=`<div class="report-grid">${statCard(total,'الألعاب المكتملة')}${statCard(size.toFixed(2)+' GB','حجم الألعاب المكتملة')}${statCard(playedGames,'ألعاب مكتملة تم لعبها')}${statCard(records.length,'سجلات اللعب للألعاب المكتملة')}</div>`;
     } else if(type==='ramadan'){
       const ramadanWindows={
